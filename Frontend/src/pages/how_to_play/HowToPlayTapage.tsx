@@ -384,17 +384,10 @@ export function HowToPlayPage() {
                                 victory numbers.
                             </p>
                             <Important>
-                                <strong className="text-cyan-100">Casual / multiplayer:</strong>{" "}
-                                the last <GameIcon name="vp" /> needed to win can be gained only by{" "}
-                                <Term>Hold</Term>. Conquer and other gains stop one short of your
-                                victory number until you Hold.
-                            </Important>
-                            <Important>
-                                <strong className="text-cyan-100">Competitive:</strong> the first
-                                player to reach their pilot&apos;s victory number wins, no matter
-                                how that last <GameIcon name="vp" /> was gained (Hold, Conquer, or
-                                a card effect). Use this for competitive 1v1 and other competitive
-                                events unless the event says otherwise.
+                                The last <GameIcon name="vp" /> needed to win can be gained only by{" "}
+                                <Term>Hold</Term>, or by a card effect that gives you that point.
+                                Conquer and other non-card gains stop one short of your victory
+                                number until you Hold (or a card effect awards the last point).
                             </Important>
                             <p>
                                 You score by controlling <Term>objectives</Term>:
@@ -402,16 +395,20 @@ export function HowToPlayPage() {
                             <ul className="list-disc space-y-1 pl-6">
                                 <li>
                                     <Term>Conquer</Term>: When you gain control of an objective,
-                                    gain 2 <GameIcon name="vp" /> right away.
+                                    gain 3 <GameIcon name="vp" /> right away.
                                     Claiming an empty objective does not cause Conquer.
                                 </li>
                                 <li>
-                                    <Term>Hold</Term>: At the start of your turn, gain 2{" "}
+                                    <Term>Hold</Term>: At the start of your turn, gain 3{" "}
                                     <GameIcon name="vp" /> for each objective you control, then
                                     check for a win.
                                 </li>
                                 <li>
                                     Some cards also give or take away <GameIcon name="vp" />.
+                                </li>
+                                <li>
+                                    If you would draw a card from an empty deck target opponent gains 3 <GameIcon name="vp" />
+                                    then shuffle your discard pile back into your deck and draw a card.
                                 </li>
                             </ul>
                             <p>
@@ -525,7 +522,7 @@ export function HowToPlayPage() {
                                                 <GameIcon name="start" /> tag.
                                             </li>
                                             <li>
-                                                <Term>Hold <GameIcon name="vp" />.</Term> Gain 2{" "}
+                                                <Term>Hold <GameIcon name="vp" />.</Term> Gain 3{" "}
                                                 <GameIcon name="vp" /> for each objective you control,
                                                 then check for a win.
                                             </li>
@@ -957,9 +954,9 @@ export function HowToPlayPage() {
                                 </p>
                                 <p>
                                     <Term>Scoring:</Term> <Term>Conquer</Term> when you gain control of
-                                    an objective: gain 1 <GameIcon name="vp" /> immediately (claiming
+                                    an objective: gain 3 <GameIcon name="vp" /> immediately (claiming
                                     an empty objective does not cause Conquer). <Term>Hold</Term> at the
-                                    start of your turn, after start-of-turn abilities: gain 1{" "}
+                                    start of your turn, after start-of-turn abilities: gain 3{" "}
                                     <GameIcon name="vp" /> per objective you control. See{" "}
                                     <SectionLink href="#how-to-win">How to Win</SectionLink>.
                                 </p>
