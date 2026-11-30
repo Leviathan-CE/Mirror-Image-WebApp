@@ -11,7 +11,7 @@ import { CardPreviewBanner } from "@/components/cards/CardPreviewBanner"
 import { GameIcon } from "@/components/common/GameIcon"
 import type { CardClassification } from "@/components/decks/ClassifiedCardFace"
 import { deckCardRowStyle } from "@/components/decks/deckCardColors"
-import { cardFaceUrl, type DeckCardEntry } from "@/lib/api/decks"
+import { cardGridUrl, type DeckCardEntry } from "@/lib/api/decks"
 
 type DeckCardListRowProps = {
   card: DeckCardEntry
@@ -63,7 +63,7 @@ export function DeckCardListRow({
   const style = classified ? undefined : deckCardRowStyle(card.card.cost)
   const art =
     classified == null
-      ? cardFaceUrl(card.card)
+      ? cardGridUrl(card.card)
       : null
   const [thumbPos, setThumbPos] = useState<{ x: number; y: number } | null>(
     null
@@ -126,6 +126,9 @@ export function DeckCardListRow({
             <img
               src={art}
               alt=""
+              loading="lazy"
+              width={120}
+              height={180}
               className="deck-card-list__hover-art clip-angled"
               draggable={false}
               style={{ left: thumbPos.x, top: thumbPos.y }}

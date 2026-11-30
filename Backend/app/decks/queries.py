@@ -195,6 +195,7 @@ def fetch_deck_cards(
             dhc.sort_order,
             c.illustration_thumbnail_path,
             c.card_thumbnail_path,
+            c.card_grid_path,
             c.invoke_cost,
             c.types_line,
             EXTRACT(EPOCH FROM c.updated_at)::bigint,
@@ -236,29 +237,34 @@ def fetch_deck_cards(
             card_name=row[1],
             card_art_path=signed_media_path(row[6]),
             card_thumbnail_path=signed_media_path(row[7]),
-            invoke_cost=int(row[8] or 0),
-            types_line=row[9] or "",
-            card_art_version=int(row[10]) if row[10] is not None else None,
-            cost=list(row[11] or []),
-            hand_size=int(row[12] or 0),
-            ram_capacity=int(row[13] or 0),
-            power_capacity=int(row[14] or 0),
-            metal_capacity=int(row[15] or 0),
-            spirit_capacity=int(row[16] or 0),
-            steel_capacity=int(row[17] or 0),
-            time_capacity=int(row[18] or 0),
-            lif_capacity=int(row[19] or 0),
-            threat_level=str(row[20] if row[20] is not None else "0"),
-            super_types=list(row[21] or []),
-            sub_types=list(row[22] or []),
-            is_pilot=bool(row[23]),
-            is_augment=bool(row[24]),
-            has_tlv=bool(row[25]),
-            has_invoke_cost=bool(row[26]),
-            keywords=list(row[28] or []),
+            card_grid_path=signed_media_path(row[8]),
+            invoke_cost=int(row[9] or 0),
+            types_line=row[10] or "",
+            card_art_version=(
+                int(row[11]) if row[11] is not None else None
+            ),
+            cost=list(row[12] or []),
+            hand_size=int(row[13] or 0),
+            ram_capacity=int(row[14] or 0),
+            power_capacity=int(row[15] or 0),
+            metal_capacity=int(row[16] or 0),
+            spirit_capacity=int(row[17] or 0),
+            steel_capacity=int(row[18] or 0),
+            time_capacity=int(row[19] or 0),
+            lif_capacity=int(row[20] or 0),
+            threat_level=str(
+                row[21] if row[21] is not None else "0"
+            ),
+            super_types=list(row[22] or []),
+            sub_types=list(row[23] or []),
+            is_pilot=bool(row[24]),
+            is_augment=bool(row[25]),
+            has_tlv=bool(row[26]),
+            has_invoke_cost=bool(row[27]),
+            keywords=list(row[29] or []),
         )
         published = (
-            str(row[27]).strip() if row[27] is not None else None
+            str(row[28]).strip() if row[28] is not None else None
         )
         entry = DeckCardEntry(
             quantity=int(row[2]),
@@ -271,7 +277,7 @@ def fetch_deck_cards(
             published=published,
         )
         kind = deck_card_classification(
-            row[27],
+            row[28],
             bypass=bypass,
             include_preview=include_preview,
         )

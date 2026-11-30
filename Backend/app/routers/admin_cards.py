@@ -40,6 +40,7 @@ class AdminCardItem(BaseModel):
     is_deprecated: bool = False
     card_art_path: str | None = None
     card_thumbnail_path: str | None = None
+    card_grid_path: str | None = None
     card_art_version: int | None = None
 
 
@@ -217,6 +218,7 @@ def admin_browse_cards(
                         c.is_deprecated,
                         c.illustration_thumbnail_path,
                         c.card_thumbnail_path,
+                        c.card_grid_path,
                         EXTRACT(EPOCH FROM c.updated_at)::bigint,
                         c.super_types
                       FROM cards c
@@ -230,10 +232,19 @@ def admin_browse_cards(
                 rows = cur.fetchall()
     except OperationalError as e:
         logger.warning("db error on admin card library: %s", e)
-        raise HTTPException(status_code=503, detail="database_unavailable") from e
+        raise HTTPException(
+            status_code=503,
+            detail="database_unavailable",
+        ) from e
     except Exception as e:
-        logger.exception("unexpected error on admin card library: %s", e)
-        raise HTTPException(status_code=500, detail="admin_card_library_failed") from e
+        logger.exception(
+            "unexpected error on admin card library: %s",
+            e,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="admin_card_library_failed",
+        ) from e
 
     items = [
         AdminCardItem(
@@ -246,8 +257,11 @@ def admin_browse_cards(
             is_deprecated=bool(row[6]),
             card_art_path=signed_media_path(row[7]),
             card_thumbnail_path=signed_media_path(row[8]),
-            card_art_version=int(row[9]) if row[9] is not None else None,
-            super_types=list(row[10] or []),
+            card_grid_path=signed_media_path(row[9]),
+            card_art_version=(
+                int(row[10]) if row[10] is not None else None
+            ),
+            super_types=list(row[11] or []),
         )
         for row in rows
     ]
@@ -294,6 +308,7 @@ def admin_get_card(
                         c.threat_level,
                         c.illustration_thumbnail_path,
                         c.card_thumbnail_path,
+                        c.card_grid_path,
                         EXTRACT(EPOCH FROM c.updated_at)::bigint,
                         c.is_pilot,
                         c.is_augment,
@@ -319,10 +334,19 @@ def admin_get_card(
                 row = cur.fetchone()
     except OperationalError as e:
         logger.warning("db error on admin card detail: %s", e)
-        raise HTTPException(status_code=503, detail="database_unavailable") from e
+        raise HTTPException(
+            status_code=503,
+            detail="database_unavailable",
+        ) from e
     except Exception as e:
-        logger.exception("unexpected error on admin card detail: %s", e)
-        raise HTTPException(status_code=500, detail="admin_card_detail_failed") from e
+        logger.exception(
+            "unexpected error on admin card detail: %s",
+            e,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="admin_card_detail_failed",
+        ) from e
 
     if row is None:
         raise HTTPException(status_code=404, detail="card_not_found")
@@ -343,22 +367,25 @@ def admin_get_card(
         threat_level=str(row[12] if row[12] is not None else "0"),
         card_art_path=signed_media_path(row[13]),
         card_thumbnail_path=signed_media_path(row[14]),
-        card_art_version=int(row[15]) if row[15] is not None else None,
-        is_pilot=bool(row[16]),
-        is_augment=bool(row[17]),
-        hand_size=int(row[18] or 0),
-        ram_capacity=int(row[19] or 0),
-        power_capacity=int(row[20] or 0),
-        metal_capacity=int(row[21] or 0),
-        spirit_capacity=int(row[22] or 0),
-        steel_capacity=int(row[23] or 0),
-        time_capacity=int(row[24] or 0),
-        lif_capacity=int(row[25] or 0),
-        has_invoke_cost=bool(row[26]),
-        has_tlv=bool(row[27]),
-        lagality=row[28] or "Legal",
-        published=row[29] or "not published",
-        is_deprecated=bool(row[30]),
+        card_grid_path=signed_media_path(row[15]),
+        card_art_version=(
+            int(row[16]) if row[16] is not None else None
+        ),
+        is_pilot=bool(row[17]),
+        is_augment=bool(row[18]),
+        hand_size=int(row[19] or 0),
+        ram_capacity=int(row[20] or 0),
+        power_capacity=int(row[21] or 0),
+        metal_capacity=int(row[22] or 0),
+        spirit_capacity=int(row[23] or 0),
+        steel_capacity=int(row[24] or 0),
+        time_capacity=int(row[25] or 0),
+        lif_capacity=int(row[26] or 0),
+        has_invoke_cost=bool(row[27]),
+        has_tlv=bool(row[28]),
+        lagality=row[29] or "Legal",
+        published=row[30] or "not published",
+        is_deprecated=bool(row[31]),
     )
 
 

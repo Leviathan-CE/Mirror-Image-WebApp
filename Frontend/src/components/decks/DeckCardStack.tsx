@@ -17,7 +17,11 @@ import {
 import { DeckCardListRow } from "@/components/decks/DeckCardListRow"
 import type { DeckCardViewMode } from "@/components/decks/DeckCardViewControls"
 import { CardEnlargeOverlay } from "@/components/Playtester/board/CardLargeOverlay"
-import { cardFaceUrl, type DeckCardEntry } from "@/lib/api/decks"
+import {
+  cardFaceUrl,
+  cardGridUrl,
+  type DeckCardEntry,
+} from "@/lib/api/decks"
 
 import "./DeckCardStack.css"
 
@@ -197,7 +201,7 @@ export function DeckCardStack({
           const classified = classification != null
           const src = classified
             ? null
-            : cardFaceUrl(card.card)
+            : cardGridUrl(card.card)
           const isHovered = !isList && hoveredIndex === index
           const isCovering =
             !isList &&
@@ -405,6 +409,9 @@ export function DeckCardStack({
                     <img
                       src={src}
                       alt={card.card.card_name}
+                      loading="lazy"
+                      width={160}
+                      height={240}
                       className="deck-card-stack__art clip-angled"
                       draggable={false}
                     />

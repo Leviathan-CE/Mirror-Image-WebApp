@@ -112,19 +112,23 @@ _MEDIA_PATH_PREFIX = f"/{MEDIA_URL_PREFIX}/"
 
 @app.middleware("http")
 async def media_cache_headers(request, call_next):
-    """Force full image bodies — FileResponse 304s if If-None-Match is present."""
+    """
+    Drop conditional headers so FileResponse cannot answer 304.
+
+    Cache-Control is set by ``media.get_media`` (published/preview long-cache
+    vs not-published no-store). Middleware only strips validators.
+    """
     if request.url.path.startswith(_MEDIA_PATH_PREFIX):
-        # Drop conditional headers before FileResponse can answer 304.
         request.scope["headers"] = [
             (name, value)
             for name, value in request.scope["headers"]
-            if name.lower() not in (b"if-none-match", b"if-modified-since")
+            if name.lower()
+            not in (b"if-none-match", b"if-modified-since")
         ]
 
     response = await call_next(request)
 
     if request.url.path.startswith(_MEDIA_PATH_PREFIX):
-        response.headers["Cache-Control"] = "no-store"
         if "etag" in response.headers:
             del response.headers["etag"]
         if "last-modified" in response.headers:
