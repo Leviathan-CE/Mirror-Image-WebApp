@@ -34,7 +34,7 @@ import { Button } from "@/components/ui/button"
 import { EditBox } from "@/components/ui/EditBox"
 import { ApiError } from "@/lib/api/client"
 import { fetchCardFacets, fetchCardLibrary, type CardLibraryFacets, type CardLibraryItem } from "@/lib/api/cards"
-import { cardFaceUrl } from "@/lib/api/decks"
+import { cardGridUrl } from "@/lib/api/decks"
 import { cn } from "@/lib/utils"
 import {
   LIBRARY_PAGE_SIZES,
@@ -856,7 +856,7 @@ export function CardLibraryBrowser({
         }}
       >
         {items.map((card) => {
-          const art = cardFaceUrl(card)
+          const art = cardGridUrl(card)
           const banner = bannerForCard(card.id)
           const ariaLabel =
             banner == null
@@ -925,6 +925,9 @@ export function CardLibraryBrowser({
                     <img
                       src={art}
                       alt=""
+                      loading="lazy"
+                      width={200}
+                      height={300}
                       draggable={false}
                       className={
                         "aspect-[2/3] w-full object-cover " +

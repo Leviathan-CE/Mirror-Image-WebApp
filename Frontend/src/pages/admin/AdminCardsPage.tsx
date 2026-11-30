@@ -34,7 +34,7 @@ import {
   type AdminCardItem,
   type PublishStatus,
 } from "@/lib/api/cards_admin"
-import { cardFaceUrl } from "@/lib/api/decks"
+import { cardGridUrl } from "@/lib/api/decks"
 import { cn } from "@/lib/utils"
 import { AdminPageShell } from "@/pages/admin/AdminPageShell"
 
@@ -888,7 +888,7 @@ export function AdminCardsPage() {
               </tr>
             ) : null}
             {items.map((item) => {
-              const art = cardFaceUrl(item)
+              const art = cardGridUrl(item)
               const checked = selectedIds.has(item.id)
               const superTypes = item.super_types ?? []
               const superTypeLabel =
@@ -924,6 +924,9 @@ export function AdminCardsPage() {
                         <img
                           src={art}
                           alt=""
+                          loading="lazy"
+                          width={40}
+                          height={56}
                           className="h-14 w-10 shrink-0 border border-cyan-500/25 object-cover"
                         />
                       ) : (

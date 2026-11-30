@@ -23,6 +23,7 @@ export type CardSearchHit = {
   rarity: string
   card_art_path: string | null
   card_thumbnail_path?: string | null
+  card_grid_path?: string | null
   card_art_version?: number | null
 }
 
@@ -35,6 +36,8 @@ export type CardSummary = {
   card_name: string
   card_art_path: string | null
   card_thumbnail_path?: string | null
+  /** Small WebP grid face for library / deck tiles. */
+  card_grid_path?: string | null
   /** Epoch seconds — changes when card art is re-uploaded. */
   card_art_version?: number | null
   invoke_cost?: number
@@ -306,6 +309,10 @@ export async function fetchCatalogueCard(
     card_thumbnail_path:
       typeof raw.card_thumbnail_path === "string"
         ? raw.card_thumbnail_path
+        : null,
+    card_grid_path:
+      typeof raw.card_grid_path === "string"
+        ? raw.card_grid_path
         : null,
     card_set_name: String(raw.card_set_name ?? ""),
     rarity: String(raw.rarity ?? ""),

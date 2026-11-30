@@ -26,6 +26,11 @@ from app.card_publish import (
     get_optional_publish_bypass,
 )
 from app.cards.schemas import CardLibraryItem
+from app.card_images import (
+    grid_filename,
+    relative_grid_path,
+    write_card_grid_webp,
+)
 from app.media_urls import signed_media_path
 from app.inbox_pubsub import publish_inbox_changed
 from app.notifications import (
@@ -311,6 +316,7 @@ def _library_row_to_item(row) -> CardLibraryItem:
         threat_level=str(row["threat_level"] if row["threat_level"] is not None else "0"),
         card_art_path=signed_media_path(row["illustration_thumbnail_path"]),
         card_thumbnail_path=signed_media_path(row["card_thumbnail_path"]),
+        card_grid_path=signed_media_path(row["card_grid_path"]),
         card_art_version=int(version) if version is not None else None,
         is_pilot=bool(row["is_pilot"]),
         is_augment=bool(row["is_augment"]),
@@ -440,6 +446,7 @@ class CardSearchHit(BaseModel):
     rarity: str
     card_art_path: str | None = None
     card_thumbnail_path: str | None = None
+    card_grid_path: str | None = None
     card_art_version: int | None = None
 
 
@@ -478,6 +485,7 @@ def search_cards(
                         c.rarity,
                         c.illustration_thumbnail_path,
                         c.card_thumbnail_path,
+                        c.card_grid_path,
                         EXTRACT(EPOCH FROM c.updated_at)::bigint
                       FROM cards c
                      WHERE c.is_deprecated = false
@@ -514,7 +522,10 @@ def search_cards(
             rarity=row[3],
             card_art_path=signed_media_path(row[4]),
             card_thumbnail_path=signed_media_path(row[5]),
-            card_art_version=int(row[6]) if row[6] is not None else None,
+            card_grid_path=signed_media_path(row[6]),
+            card_art_version=(
+                int(row[7]) if row[7] is not None else None
+            ),
         )
         for row in rows
     ]
@@ -732,6 +743,7 @@ def browse_card_library(
                         cards.threat_level,
                         cards.illustration_thumbnail_path,
                         cards.card_thumbnail_path,
+                        cards.card_grid_path,
                         EXTRACT(EPOCH FROM cards.updated_at)::bigint
                             AS card_art_version,
                         cards.is_pilot,
@@ -1000,13 +1012,24 @@ async def _store_card_image_file(
         FROM cards
         WHERE id = %(card_id)s
     """
-    update_sql = f"""
-        UPDATE cards
-           SET {path_column} = %(stored_path)s,
-               {mime_column} = %(mime_type)s,
-               updated_at = NOW()
-         WHERE id = %(card_id)s
-    """
+    write_grid = path_column == "card_thumbnail_path"
+    if write_grid:
+        update_sql = f"""
+            UPDATE cards
+               SET {path_column} = %(stored_path)s,
+                   {mime_column} = %(mime_type)s,
+                   card_grid_path = %(grid_path)s,
+                   updated_at = NOW()
+             WHERE id = %(card_id)s
+        """
+    else:
+        update_sql = f"""
+            UPDATE cards
+               SET {path_column} = %(stored_path)s,
+                   {mime_column} = %(mime_type)s,
+                   updated_at = NOW()
+             WHERE id = %(card_id)s
+        """
 
     try:
         with get_connection() as conn:
@@ -1014,36 +1037,74 @@ async def _store_card_image_file(
                 cur.execute(select_sql, {"card_id": card_id})
                 row = cur.fetchone()
                 if row is None:
-                    raise HTTPException(status_code=404, detail="card_not_found")
+                    raise HTTPException(
+                        status_code=404,
+                        detail="card_not_found",
+                    )
 
                 _, card_set_name, card_name = row
                 set_slug = _slugify(card_set_name)
                 card_slug = _slugify(card_name)
                 id_slug = _slugify(str(card_id))
 
-                base_dir = Path(__file__).resolve().parent.parent / "thumbnails"
+                base_dir = (
+                    Path(__file__).resolve().parent.parent / "thumbnails"
+                )
                 set_dir = base_dir / set_slug
                 set_dir.mkdir(parents=True, exist_ok=True)
 
-                file_name = f"{card_slug}_{id_slug}_{file_suffix}{extension}"
+                file_name = (
+                    f"{card_slug}_{id_slug}_{file_suffix}{extension}"
+                )
                 file_path = set_dir / file_name
                 file_path.write_bytes(data)
 
-                for old in set_dir.glob(f"{card_slug}_{id_slug}_{file_suffix}_*"):
+                for old in set_dir.glob(
+                    f"{card_slug}_{id_slug}_{file_suffix}_*"
+                ):
                     try:
                         old.unlink()
                     except OSError:
                         pass
 
                 relative_path = f"thumbnails/{set_slug}/{file_name}"
-                cur.execute(
-                    update_sql,
-                    {
-                        "stored_path": relative_path,
-                        "mime_type": mime_type,
-                        "card_id": card_id,
-                    },
-                )
+                grid_rel: str | None = None
+                if write_grid:
+                    grid_name = grid_filename(card_slug, id_slug)
+                    grid_file = set_dir / grid_name
+                    try:
+                        write_card_grid_webp(data, grid_file)
+                    except Exception as e:
+                        logger.warning(
+                            "grid webp failed for card %s: %s",
+                            card_id,
+                            e,
+                        )
+                        raise HTTPException(
+                            status_code=500,
+                            detail="grid_write_failed",
+                        ) from e
+                    for old in set_dir.glob(
+                        f"{card_slug}_{id_slug}_grid_*"
+                    ):
+                        try:
+                            old.unlink()
+                        except OSError:
+                            pass
+                    grid_rel = relative_grid_path(
+                        set_slug,
+                        card_slug,
+                        id_slug,
+                    )
+
+                params: dict = {
+                    "stored_path": relative_path,
+                    "mime_type": mime_type,
+                    "card_id": card_id,
+                }
+                if write_grid:
+                    params["grid_path"] = grid_rel
+                cur.execute(update_sql, params)
                 cur.execute(
                     """
                     SELECT EXTRACT(EPOCH FROM updated_at)::bigint
@@ -1056,12 +1117,22 @@ async def _store_card_image_file(
             conn.commit()
     except OperationalError as e:
         logger.warning("db error on %s upload: %s", kind, e)
-        raise HTTPException(status_code=503, detail="database_unavailable") from e
+        raise HTTPException(
+            status_code=503,
+            detail="database_unavailable",
+        ) from e
     except OSError as e:
         logger.warning("%s file write error: %s", kind, e)
-        raise HTTPException(status_code=500, detail=f"{kind}_write_failed") from e
+        raise HTTPException(
+            status_code=500,
+            detail=f"{kind}_write_failed",
+        ) from e
 
-    version = int(version_row[0]) if version_row and version_row[0] is not None else None
+    version = (
+        int(version_row[0])
+        if version_row and version_row[0] is not None
+        else None
+    )
     return relative_path, len(data), version
 
 

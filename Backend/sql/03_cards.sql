@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS cards (
 
     card_thumbnail_path TEXT DEFAULT NULL,
     card_thumbnail_mime_type TEXT DEFAULT NULL,
+    -- Small WebP for library/deck grids (derived from card_thumbnail_path).
+    card_grid_path TEXT DEFAULT NULL,
     illustration_thumbnail_path TEXT DEFAULT NULL,
     illustration_thumbnail_mime_type TEXT DEFAULT NULL,
 
@@ -76,6 +78,7 @@ CREATE INDEX IF NOT EXISTS idx_cards_card_number ON cards (card_number);
 COMMENT ON TABLE cards IS 'CardData ScriptableObject — lists as JSONB.';
 COMMENT ON COLUMN cards.card_thumbnail_path IS 'Full-card PNG from Unity Assets/!thumbnail (POST /cards/{id}/thumbnail).';
 COMMENT ON COLUMN cards.card_thumbnail_mime_type IS 'Content-Type for full-card thumbnail (e.g. image/png).';
+COMMENT ON COLUMN cards.card_grid_path IS 'Small WebP grid face derived from card_thumbnail_path (library / deck tiles).';
 COMMENT ON COLUMN cards.illustration_thumbnail_path IS 'Art-only PNG from Unity Assets/!thumb_art (POST /cards/{id}/art); exposed as card_art_path in API JSON.';
 COMMENT ON COLUMN cards.illustration_thumbnail_mime_type IS 'Content-Type for illustration thumb art (e.g. image/png).';
 COMMENT ON COLUMN cards.cost IS 'List<Costs> as JSON array';

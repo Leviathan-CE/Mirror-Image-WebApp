@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { cardArtUrl, cardFaceUrl, deckCoverUrl, fetchDeckDetail } from "@/lib/api/decks"
+import {
+  cardArtUrl,
+  cardFaceUrl,
+  cardGridUrl,
+  deckCoverUrl,
+  fetchDeckDetail,
+} from "@/lib/api/decks"
 
 type FetchMock = ReturnType<typeof stubFetch>
 
@@ -116,6 +122,34 @@ describe("cardFaceUrl", () => {
       cardFaceUrl({
         card_art_path: "media/set/art_only.png",
         card_art_version: 1,
+      })
+    ).toContain("art_only.png")
+  })
+})
+
+describe("cardGridUrl", () => {
+  it("prefers the grid path over full face", () => {
+    const url = cardGridUrl({
+      card_grid_path: "media/set/card_grid.webp",
+      card_thumbnail_path: "media/set/card_thumbnail.png",
+      card_art_path: "media/set/art_only.png",
+      card_art_version: 4,
+    })
+
+    expect(url).toContain("card_grid.webp")
+    expect(url).toContain("v=4")
+  })
+
+  it("falls back to full face then illustration", () => {
+    expect(
+      cardGridUrl({
+        card_thumbnail_path: "media/set/card_thumbnail.png",
+        card_art_version: 1,
+      })
+    ).toContain("card_thumbnail.png")
+    expect(
+      cardGridUrl({
+        card_art_path: "media/set/art_only.png",
       })
     ).toContain("art_only.png")
   })

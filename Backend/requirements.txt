@@ -8,3 +8,4 @@ PyJWT[crypto]>=2.8
 email-validator>=2.0
 stripe>=11.0
 psutil>=6.0
+Pillow>=10.0

@@ -528,14 +528,33 @@ export function cardArtUrl(
 type CardFaceSource = {
   card_thumbnail_path?: string | null
   card_art_path?: string | null
+  card_grid_path?: string | null
   card_art_version?: number | null
 }
 
-/** Full-card face for hovers, stacks, and play — prefers ``card_thumbnail_path``. */
-export function cardFaceUrl(card: CardFaceSource | null | undefined): string | null {
+/** Full-card face for overlay / print / play — prefers ``card_thumbnail_path``. */
+export function cardFaceUrl(
+  card: CardFaceSource | null | undefined
+): string | null {
   if (!card) return null
   return cardArtUrl(
     card.card_thumbnail_path ?? card.card_art_path,
+    card.card_art_version
+  )
+}
+
+/**
+ * Small grid face for library / deck / admin tiles.
+ * Falls back to full face, then illustration.
+ */
+export function cardGridUrl(
+  card: CardFaceSource | null | undefined
+): string | null {
+  if (!card) return null
+  return cardArtUrl(
+    card.card_grid_path
+      ?? card.card_thumbnail_path
+      ?? card.card_art_path,
     card.card_art_version
   )
 }
