@@ -385,30 +385,39 @@ export function HowToPlayPage() {
                             </p>
                             <Important>
                                 The last <GameIcon name="vp" /> needed to win can be gained only by{" "}
-                                <Term>Hold</Term>, or by a card effect that gives you that point.
-                                Conquer and other non-card gains stop one short of your victory
-                                number until you Hold (or a card effect awards the last point).
+                                <Term>Hold</Term> on an objective you already controlled last turn,
+                                or by a card effect that gives you that point. Conquer and other
+                                non-card gains stop one short of your victory number until you Hold
+                                (or a card effect awards the last point).
                             </Important>
                             <p>
-                                You score by controlling <Term>objectives</Term>:
+                                Units have an <Term>objective control</Term> value{" "}
+                                (<GameIcon name="oc" />). You score by controlling{" "}
+                                <Term>objectives</Term>:
                             </p>
                             <ul className="list-disc space-y-1 pl-6">
                                 <li>
                                     <Term>Conquer</Term>: When you gain control of an objective,
-                                    gain choose a unit that is on the objective and gain <GameIcon name="vp" /> equal to its OC score right away.
-                                    Claiming an empty objective does not cause Conquer.
+                                    choose a unit you control on that objective and gain{" "}
+                                    <GameIcon name="vp" /> equal to its{" "}
+                                    <GameIcon name="oc" /> right away. Claiming an empty objective
+                                    does not cause Conquer.
                                 </li>
                                 <li>
-                                    <Term>Hold</Term>: each unit has while on an objective {" "}<GameIcon name="expend" />: gain this unit OC in {" "}
-                                    <GameIcon name="vp" /> then check for a win. (this ability can only be actived once per objective and only on your turn.)
-                                    you cannot active this aiblity on the same objective more than once per tun.
+                                    <Term>Hold</Term>: On your turn, choose one unit you control on
+                                    an objective and <GameIcon name="expend" /> it to gain{" "}
+                                    <GameIcon name="vp" /> equal to that unit&apos;s{" "}
+                                    <GameIcon name="oc" />. That objective is Held for the turn —
+                                    you cannot Hold it again with a second unit. You may Hold each
+                                    different objective you control once per turn (one unit each).
                                 </li>
                                 <li>
                                     Some cards also give or take away <GameIcon name="vp" />.
                                 </li>
                                 <li>
-                                    If you would draw a card from an empty deck target opponent gains 2 <GameIcon name="vp" />
-                                    then shuffle your discard pile back into your deck and draw a card.
+                                    If you would draw a card from an empty deck, a target opponent
+                                    gains 2 <GameIcon name="vp" />, then shuffle your discard pile
+                                    back into your deck and draw a card.
                                 </li>
                             </ul>
                             <p>
@@ -953,11 +962,15 @@ export function HowToPlayPage() {
                                     are still on the battlefield and ready normally.
                                 </p>
                                 <p>
-                                    <Term>Scoring:</Term> <Term>Conquer</Term> when you gain control of
-                                    an objective: gain 3 <GameIcon name="vp" /> immediately (claiming
-                                    an empty objective does not cause Conquer). <Term>Hold</Term> at the
-                                    start of your turn, after start-of-turn abilities: gain 3{" "}
-                                    <GameIcon name="vp" /> per objective you control. See{" "}
+                                    <Term>Scoring:</Term> <Term>Conquer</Term> when you gain control
+                                    of an objective: choose a unit you control on it and gain{" "}
+                                    <GameIcon name="vp" /> equal to that unit&apos;s{" "}
+                                    <GameIcon name="oc" /> (claiming an empty objective does not
+                                    cause Conquer). <Term>Hold</Term>: on your turn,{" "}
+                                    <GameIcon name="expend" /> one unit on an objective to gain{" "}
+                                    <GameIcon name="vp" /> equal to its <GameIcon name="oc" />.
+                                    One unit per objective per turn — not two units on the same
+                                    objective. See{" "}
                                     <SectionLink href="#how-to-win">How to Win</SectionLink>.
                                 </p>
                                 <p className="font-semibold text-cyan-200">Moving onto an objective</p>

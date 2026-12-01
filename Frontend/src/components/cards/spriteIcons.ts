@@ -22,6 +22,7 @@ const SPRITE_TO_ICON: Record<string, GameIconName> = {
   HS: "hand_size",
   HP: "hp",
   VP: "vp",
+  OC: "oc",
   EX: "expend",
   RE: "recycle",
   TR: "trash",

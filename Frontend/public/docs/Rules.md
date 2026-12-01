@@ -14,9 +14,11 @@
 
 > 100.4.1. Each pilot has its own victory number.
 >
-> 100.4.2. The last `[VP]` needed to win can be gained only by Hold, at the start of that player's turn (see rules 250.7.2 and 400.2.2.3), or by a card effect that awards `[VP]`. Conquer cannot award that point. If Conquer or another non-card gain would meet or exceed that player's victory number, that player gains `[VP]` only until they are one below it, and that gain does not win the game.
+> 100.4.2. The last `[VP]` needed to win can be gained only by Hold (see rule 250.7.2) on an objective that player already controlled at the start of that turn, or by a card effect that awards `[VP]`. Conquer cannot award that point. If Conquer or another non-card gain would meet or exceed that player's victory number, that player gains `[VP]` only until they are one below it, and that gain does not win the game.
 
-100.5. Players score `[VP]` by controlling **objectives**: Conquer when you gain control of one, and Hold at the start of your turn (see section 250). A card effect may also give or take `[VP]`. A card-effect gain may award the winning `[VP]` (see rule 100.4.2).
+100.5. Players score `[VP]` by controlling **objectives**: Conquer when you gain control of one, and Hold by activating a unit on an objective you control (see section 250). A card effect may also give or take `[VP]`. A card-effect gain may award the winning `[VP]` (see rule 100.4.2).
+
+100.5a. **`[OC]` (Objective Control).** Each unit has a printed `[OC]` value. Conquer and Hold award `[VP]` equal to a chosen unit's `[OC]` (see rule 250.7). If a unit has no printed `[OC]`, its `[OC]` is 0.
 
 100.6. **`[TLV]` (Threat Level).** Only cards with the Unit supertype have a `[TLV]` on the card.
 
@@ -116,7 +118,7 @@
 
 ### 250.7. Scoring
 
-250.7.1. **Conquer.** When you gain control of an objective, gain 3 `[VP]`. Then check win (see rule 100.4). Conquer cannot award the winning `[VP]` (see rule 100.4.2).
+250.7.1. **Conquer.** When you gain control of an objective, choose one unit you control on that objective. Gain `[VP]` equal to that unit's `[OC]`. Then check win (see rule 100.4). Conquer cannot award the winning `[VP]` (see rule 100.4.2).
 
 > 250.7.1.1. You gain control when you have at least one unit on it and no opponent does, and you did not already control it.
 >
@@ -125,10 +127,20 @@
 > 250.7.1.3. Reinforcing an objective you already control does not cause Conquer.
 >
 > 250.7.1.4. Entering an objective another player still occupies does not cause Conquer until you are the only player with a unit on it.
+>
+> 250.7.1.5. If you control no units on that objective when Conquer would resolve, you gain 0 `[VP]` from that Conquer.
 
-250.7.2. **Hold.** At the start of your turn, after start-of-turn abilities resolve (see rule 400.2.2.2), gain 3 `[VP]` per objective you control. Then check win (see rule 100.4). Hold can award the winning `[VP]` (see rule 100.4.2). Objectives you do not control score 0.
+250.7.2. **Hold.** While a unit you control is on an objective, it has `[EXPEND]: Gain [VP] equal to this unit's [OC]`. Then check win (see rule 100.4). Hold can award the winning `[VP]` (see rule 100.4.2).
 
-250.7.3. **Empty deck.** If you would draw a card while your deck has no cards, you do not draw that card. Instead, a target opponent gains 3 `[VP]`. then shuffle your discard pile back into your deck and draw a card. Then check win (see rule 100.4). This gain follows rule 100.4.2 (it cannot award the winning `[VP]`).
+> 250.7.2.1. Activate Hold only during your turn.
+>
+> 250.7.2.2. Each of your turns, you may Hold each objective you control **at most once**. To Hold an objective, choose **one** unit you control on that objective and activate its Hold ability. A second unit on the same objective cannot Hold that objective again that turn.
+>
+> 250.7.2.3. You may Hold different objectives on the same turn (one unit per objective).
+>
+> 250.7.2.4. You cannot Hold an objective you do not control.
+
+250.7.3. **Empty deck.** If you would draw a card while your deck has no cards, you do not draw that card. Instead, a target opponent gains 2 `[VP]`. Then shuffle your discard pile back into your deck and draw a card. Then check win (see rule 100.4). This gain follows rule 100.4.2 (it cannot award the winning `[VP]`).
 
 ### 250.8. Objective cards
 
@@ -192,7 +204,7 @@
 
 > 300.2.1. **Pilot [Entity]**: Starts in the pilot zone; a unit you may play from there. The pilot may be on an objective and counts toward controlling it (see rule 250.3).
 >
-> 300.2.2. **Unit [Entity]**: Call-in combatants (see rule 100.6). After resolving, enter the battlefield unless time was used (see rule 700.4). When a unit you control enters the battlefield, it enters **readied**.
+> 300.2.2. **Unit [Entity]**: Call-in combatants (see rules 100.5a and 100.6). Units have a printed `[OC]` used for Conquer and Hold scoring. After resolving, enter the battlefield unless time was used (see rule 700.4). When a unit you control enters the battlefield, it enters **readied**.
 >
 > 300.2.2.1. A unit cannot attack during the turn it entered the battlefield unless it has Blitz (see rule 800.3.3). Moving onto an opponent-controlled objective is an attack (see rule 605.4), so a unit that entered this turn cannot do that unless it has Blitz.
 >
@@ -288,9 +300,9 @@
 >
 > 400.2.2.2. Trigger all abilities with the start-of-turn tag.
 >
-> 400.2.2.3. **Hold `[VP]`.** Gain 3 `[VP]` for each objective you control. Then check win (see rule 100.4). Hold can award the winning `[VP]` (see rule 100.4.2). Objectives you do not control score 0.
+> 400.2.2.3. Remove one time counter from each card you control in play; resolve effects when the last counter is removed from a stockpile card.
 >
-> 400.2.2.4. Remove one time counter from each card you control in play; resolve effects when the last counter is removed from a stockpile card.
+> 400.2.2.4. Hold is not part of start of turn. Activate Hold during your turn as in rule 250.7.2.
 
 #### 400.2.3. Draw phase
 

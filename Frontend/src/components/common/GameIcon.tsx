@@ -47,6 +47,7 @@ const ICON_SOURCES = {
   hand_size: { src: "/images/icons/HS.png", label: "Hand size", shape: "token" },
   hp: { src: "/images/icons/HP.png", label: "HP", shape: "token" },
   vp: { src: "/images/icons/VP.png", label: "Victory points (VP)", shape: "token" },
+  oc: { src: "/images/icons/OC-icon.png", label: "Objective Control", shape: "token" },
 
   // Card actions (root icons/).
   recycle: { src: "/images/icons/RE.png", label: "Recycle", shape: "token" },

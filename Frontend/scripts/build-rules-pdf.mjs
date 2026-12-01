@@ -25,6 +25,7 @@ const PLACEHOLDER_TO_ICON = {
   "HAND SIZE": { file: "HS.png" },
   HP: { file: "HP.png" },
   VP: { file: "VP.png" },
+  OC: { file: "OC-icon.png" },
   RECYCLE: { file: "RE.png" },
   TRASH: { file: "tr.png" },
   DISMANTLE: { file: "DIS.png" },
