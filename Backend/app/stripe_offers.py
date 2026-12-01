@@ -48,8 +48,8 @@ class Offer:
     per_card: PerCardPricing | None = None
     # Free print PDFs per calendar month; None = unlimited.
     print_downloads_per_month: int | None = None
-    # Marketing price shown on the Subscribe page (Stripe Price is source
-    # of charge; keep this in sync with the Dashboard amount).
+    # Fallback marketing price if Stripe Price retrieve fails.
+    # Live UI prefers the amount on the Stripe Price (see /billing/plans).
     display_amount_cents: int | None = None
     display_interval: str = "month"
 

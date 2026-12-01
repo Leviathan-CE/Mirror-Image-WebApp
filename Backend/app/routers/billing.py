@@ -170,6 +170,47 @@ def _format_money(unit_amount: int, currency: str) -> str:
     return f"{major:.2f} {code}"
 
 
+def _price_fields_from_stripe(
+    price_id: str,
+) -> tuple[str, int | None, str | None, str] | None:
+    """
+    Live Stripe Price → (currency, unit_amount, interval, price_display).
+
+    Returns None when retrieve fails. Caller falls back to catalog display.
+    """
+    cleaned = (price_id or "").strip()
+    if not cleaned:
+        return None
+    try:
+        price = stripe.Price.retrieve(cleaned)
+    except stripe.StripeError as e:
+        logger.warning(
+            "stripe price retrieve failed for %s: %s",
+            cleaned,
+            e,
+        )
+        return None
+
+    price_data = price if isinstance(price, dict) else price.to_dict()
+    unit_raw = price_data.get("unit_amount")
+    currency = (price_data.get("currency") or "usd").lower()
+    recurring = price_data.get("recurring") or {}
+    interval = (
+        recurring.get("interval")
+        if isinstance(recurring, dict)
+        else None
+    )
+    if unit_raw is None:
+        return currency, None, interval, "—"
+    unit_amount = int(unit_raw)
+    money = _format_money(unit_amount, currency)
+    if interval:
+        display = f"{money} / {interval}"
+    else:
+        display = money
+    return currency, unit_amount, interval, display
+
+
 def _db_unavailable(exc: OperationalError) -> HTTPException:
     logger.warning("db error on billing: %s", exc)
     return HTTPException(
@@ -319,10 +360,8 @@ def billing_plan():
         )
 
     stripe.api_key = secret_key
-    try:
-        price = stripe.Price.retrieve(price_id)
-    except stripe.StripeError as e:
-        logger.warning("stripe price retrieve failed: %s", e)
+    fields = _price_fields_from_stripe(price_id)
+    if fields is None:
         return BillingPlanResponse(
             name=PLAN_DISPLAY_NAME,
             type=type_label,
@@ -331,21 +370,7 @@ def billing_plan():
             price_display="—",
             stripe_configured=True,
         )
-
-    price_data = price if isinstance(price, dict) else price.to_dict()
-    unit_amount = price_data.get("unit_amount")
-    currency = (price_data.get("currency") or "usd").lower()
-    recurring = price_data.get("recurring") or {}
-    interval = recurring.get("interval") if isinstance(recurring, dict) else None
-
-    if unit_amount is None:
-        price_display = "—"
-    else:
-        money = _format_money(int(unit_amount), currency)
-        if interval:
-            price_display = f"{money} / {interval}"
-        else:
-            price_display = money
+    currency, unit_amount, interval, price_display = fields
 
     primary = resolve_subscription_offer(None)
     return BillingPlanResponse(
@@ -355,7 +380,7 @@ def billing_plan():
         features=features,
         price_display=price_display,
         currency=currency,
-        unit_amount=int(unit_amount) if unit_amount is not None else None,
+        unit_amount=unit_amount,
         interval=interval,
         stripe_configured=True,
         offer_id=primary.id,
@@ -366,8 +391,16 @@ def billing_plan():
 
 @router.get("/plans", response_model=BillingPlansResponse)
 def billing_plans():
-    """All subscription tiers for the Subscribe page picker."""
+    """
+    All subscription tiers for the Subscribe page picker.
+
+    Amounts come from Stripe Price objects when the secret key and each
+    offer's Price id are set. Catalog ``display_amount_cents`` is only a
+    fallback when Stripe cannot be reached for that tier.
+    """
     secret = stripe_secret_key()
+    if secret:
+        stripe.api_key = secret
     any_price = False
     plans: list[BillingPlanResponse] = []
     for offer in subscription_offers():
@@ -375,19 +408,32 @@ def billing_plans():
         price_ok = bool(secret and price_id)
         if price_ok:
             any_price = True
+
+        currency = "usd"
+        unit_amount = offer.display_amount_cents
+        interval = offer.display_interval
+        price_display = format_offer_price_display(offer)
+
+        if price_ok:
+            fields = _price_fields_from_stripe(price_id)
+            if fields is not None:
+                currency, unit_amount, interval, price_display = fields
+
         plans.append(
             BillingPlanResponse(
                 name=offer.label,
                 type=offer_type_label(offer),
                 tagline=offer.tagline,
                 features=list(offer.features),
-                price_display=format_offer_price_display(offer),
-                currency="usd",
-                unit_amount=offer.display_amount_cents,
-                interval=offer.display_interval,
+                price_display=price_display,
+                currency=currency,
+                unit_amount=unit_amount,
+                interval=interval,
                 stripe_configured=price_ok,
                 offer_id=offer.id,
-                print_downloads_per_month=offer.print_downloads_per_month,
+                print_downloads_per_month=(
+                    offer.print_downloads_per_month
+                ),
                 price_configured=price_ok,
             )
         )
