@@ -7,6 +7,8 @@ import pytest
 from app.stripe_offers import (
     DECK_PRINT_OFFER_ID,
     PRIMARY_SUBSCRIPTION_OFFER_ID,
+    PerCardPricing,
+    format_print_download_help,
     get_offer,
     offer_for_price_id,
     offer_for_subscription_type_label,
@@ -56,6 +58,21 @@ def test_print_amount_uses_minimum_under_8_cards():
     assert print_amount_cents(7) == 199
     assert print_amount_cents(8) == 200
     assert print_amount_cents(40) == 1000
+
+
+def test_print_download_help_tracks_quotas_and_rates():
+    help_text = format_print_download_help()
+    assert "L1: 5/month" in help_text
+    assert "L2: 15/month" in help_text
+    assert "L3: unlimited" in help_text
+    assert "25¢ per card" in help_text
+    assert "$1.99 minimum under 8 cards" in help_text
+
+    custom = format_print_download_help(
+        PerCardPricing(cents_per_card=30, min_cents=250)
+    )
+    assert "30¢ per card" in custom
+    assert "$2.50 minimum under 9 cards" in custom
 
 
 def test_subscription_type_comes_from_catalog_not_env(
