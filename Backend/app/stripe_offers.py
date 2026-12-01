@@ -58,6 +58,16 @@ class Offer:
 # Catalog — add rows here
 # ---------------------------------------------------------------------------
 
+def _print_quota_feature(quota: int | None) -> str:
+    if quota is None:
+        return (
+            "Unlimited print-and-play PDF downloads from your decks."
+        )
+    return (
+        f"{quota} free print-and-play PDF downloads per month."
+    )
+
+
 OFFERS: tuple[Offer, ...] = (
     Offer(
         id="level1_archivist",
@@ -68,7 +78,7 @@ OFFERS: tuple[Offer, ...] = (
             "modest monthly print allowance."
         ),
         features=(
-            "5 free print-and-play PDF downloads per month.",
+            _print_quota_feature(5),
             "Helping support solo development of Mirror Image.",
         ),
         price_id_env="STRIPE_PRICE_ID_LVL_1",
@@ -86,7 +96,7 @@ OFFERS: tuple[Offer, ...] = (
             "backs for home printing."
         ),
         features=(
-            "15 free print-and-play PDF downloads per month.",
+            _print_quota_feature(15),
             "Duplex card-back sheets for long-edge flip printing.",
             "Helping support solo development of Mirror Image.",
         ),
@@ -105,7 +115,7 @@ OFFERS: tuple[Offer, ...] = (
             "duplex card backs for your decks."
         ),
         features=(
-            "Unlimited print-and-play PDF downloads from your decks.",
+            _print_quota_feature(None),
             "Duplex card-back sheets for long-edge flip printing.",
             "Helping support a solo developer and illustrator work full "
             "time on this project and bring it to life.",
@@ -122,9 +132,9 @@ OFFERS: tuple[Offer, ...] = (
         label="Deck print download",
         tagline=(
             "One-time download of a print-and-play PDF. "
-            "25¢ per card, $1.99 minimum (decks under 8 cards)."
+            "Rates follow Stripe POD Prices when configured."
         ),
-        # Floor SKU in Stripe ($1.99). Unit price env is STRIPE_PRICE_ID_POD.
+        # Floor SKU in Stripe. Unit price env is STRIPE_PRICE_ID_POD.
         price_id_env="STRIPE_PRICE_ID_POD_MIN",
         per_card=PerCardPricing(cents_per_card=25, min_cents=199),
     ),
@@ -219,11 +229,76 @@ def subscription_type_label(offer: Offer | None = None) -> str:
     return label or "standard"
 
 
-def print_amount_cents(card_count: int) -> int:
+def catalog_pod_pricing() -> PerCardPricing:
     offer = deck_print_offer()
     if offer.per_card is None:
         raise ValueError("print_offer_missing_per_card_pricing")
-    return offer.per_card.amount_cents(card_count)
+    return offer.per_card
+
+
+def print_amount_cents(
+    card_count: int,
+    pricing: PerCardPricing | None = None,
+) -> int:
+    rates = pricing if pricing is not None else catalog_pod_pricing()
+    return rates.amount_cents(card_count)
+
+
+def format_compact_cents(cents: int) -> str:
+    """25 → 25¢; 199 → $1.99; 200 → $2."""
+    if cents < 0:
+        raise ValueError("cents_must_be_non_negative")
+    if cents < 100:
+        return f"{cents}¢"
+    dollars = cents / 100
+    if cents % 100 == 0:
+        return f"${cents // 100}"
+    return f"${dollars:.2f}"
+
+
+def min_cards_for_unit_rate(
+    cents_per_card: int,
+    min_cents: int,
+) -> int:
+    """
+    Smallest card count where cards * rate >= min.
+
+    Help text uses “under N cards” for the floor (N from this value).
+    """
+    if cents_per_card <= 0:
+        raise ValueError("invalid_cents_per_card")
+    if min_cents <= 0:
+        return 1
+    return (min_cents + cents_per_card - 1) // cents_per_card
+
+
+def format_print_download_help(
+    pricing: PerCardPricing | None = None,
+) -> str:
+    """
+    Subscribe / buy help: plan free-print quotas + one-time POD rates.
+    """
+    rates = pricing if pricing is not None else catalog_pod_pricing()
+    quota_bits: list[str] = []
+    for index, offer in enumerate(subscription_offers(), start=1):
+        short = f"L{index}"
+        quota = offer.print_downloads_per_month
+        if quota is None:
+            quota_bits.append(f"{short}: unlimited")
+        else:
+            quota_bits.append(f"{short}: {quota}/month")
+    quota_clause = ", ".join(quota_bits)
+    per = format_compact_cents(rates.cents_per_card)
+    floor = format_compact_cents(rates.min_cents)
+    under_n = min_cards_for_unit_rate(
+        rates.cents_per_card,
+        rates.min_cents,
+    )
+    return (
+        f"Free prints follow your plan ({quota_clause}). "
+        f"Past that, one-time download is {per} per card "
+        f"({floor} minimum under {under_n} cards)."
+    )
 
 
 def resolve_subscription_offer(offer_id: str | None) -> Offer:

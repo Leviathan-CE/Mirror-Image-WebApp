@@ -145,9 +145,9 @@ export function DeckPrintPayPanel({
           PRINT DOWNLOAD
         </h2>
         <p className="mt-2 font-mono text-[11px] text-cyan-100/55">
-          Free prints follow your plan (L1: 5/month, L2: 15/month,
-          L3: unlimited). Past that, one-time download is 25¢ per card
-          ($1.99 minimum under 8 cards).
+          {quote?.pricing_help
+            ? quote.pricing_help
+            : "Free prints follow your plan. Past that, one-time download pricing loads with your quote."}
         </p>
         {quote ? (
           <p className="mt-3 font-mono text-xs text-cyan-50/90">

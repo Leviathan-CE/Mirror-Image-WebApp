@@ -25,9 +25,14 @@ from app.security import get_current_user_id
 from app.settings import resolve_frontend_origin
 from app.stripe_offers import (
     PRIMARY_SUBSCRIPTION_OFFER_ID,
+    PerCardPricing,
+    catalog_pod_pricing,
+    deck_print_offer,
     format_offer_price_display,
+    format_print_download_help,
     offer_for_subscription_type_label,
     print_amount_cents,
+    resolve_pod_unit_price_id,
     resolve_price_id,
     resolve_subscription_offer,
     subscription_offers,
@@ -132,6 +137,8 @@ class PrintQuoteResponse(BaseModel):
     amount_display: str
     currency: str = "usd"
     entitled_free: bool
+    # Plan quotas + POD rates (Stripe when Price ids resolve).
+    pricing_help: str = ""
 
 
 class PrintIntentRequest(BaseModel):
@@ -168,6 +175,34 @@ def _format_money(unit_amount: int, currency: str) -> str:
     if major == int(major):
         return f"{int(major)} {code}"
     return f"{major:.2f} {code}"
+
+
+def _resolve_pod_pricing() -> PerCardPricing:
+    """
+    One-time print rates: Stripe POD + POD_MIN Prices when both resolve,
+    else catalog ``PerCardPricing``.
+    """
+    catalog = catalog_pod_pricing()
+    secret = stripe_secret_key()
+    unit_id = resolve_pod_unit_price_id()
+    min_id = resolve_price_id(deck_print_offer())
+    if not secret or not unit_id or not min_id:
+        return catalog
+    stripe.api_key = secret
+    unit_fields = _price_fields_from_stripe(unit_id)
+    min_fields = _price_fields_from_stripe(min_id)
+    if unit_fields is None or min_fields is None:
+        return catalog
+    _c1, unit_amount, _i1, _d1 = unit_fields
+    _c2, min_amount, _i2, _d2 = min_fields
+    if unit_amount is None or min_amount is None:
+        return catalog
+    if unit_amount <= 0 or min_amount <= 0:
+        return catalog
+    return PerCardPricing(
+        cents_per_card=unit_amount,
+        min_cents=min_amount,
+    )
 
 
 def _price_fields_from_stripe(
@@ -1172,6 +1207,7 @@ def print_quote(
 ):
     if deck_id <= 0:
         raise HTTPException(status_code=404, detail="deck_not_found")
+    pod = _resolve_pod_pricing()
     try:
         with get_connection() as conn:
             with conn.cursor() as cur:
@@ -1189,7 +1225,7 @@ def print_quote(
                 elif override is not None:
                     amount = override
                 else:
-                    amount = print_amount_cents(count)
+                    amount = print_amount_cents(count, pod)
                 entitled = entitled or deck_free
     except HTTPException:
         raise
@@ -1203,6 +1239,7 @@ def print_quote(
             "Free" if entitled else _format_usd_cents(amount)
         ),
         entitled_free=entitled,
+        pricing_help=format_print_download_help(pod),
     )
 
 
@@ -1261,7 +1298,10 @@ def create_print_intent(
                     )
                 override = _deck_print_override(cur, body.deck_id)
                 if override is None:
-                    amount = print_amount_cents(count)
+                    amount = print_amount_cents(
+                        count,
+                        _resolve_pod_pricing(),
+                    )
                 else:
                     amount = override
                 customer_id = _ensure_stripe_customer(

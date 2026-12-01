@@ -58,6 +58,8 @@ export type PrintQuote = {
   amount_display: string
   currency: string
   entitled_free: boolean
+  /** Plan quotas + POD rates from the server (Stripe when available). */
+  pricing_help?: string
 }
 
 export type PrintIntent = {
