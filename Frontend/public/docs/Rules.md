@@ -110,7 +110,7 @@
 
 250.3. The **pilot is a unit**. It may be on an objective and counts toward controlling that objective.
 
-250.4. Programs, technologies, and resources cannot be on an objective unless they are also a unit.
+250.4. Technologies and resources cannot be on an objective unless they are also a unit.
 
 250.5. If a unit leaves play or otherwise leaves an objective, it is no longer on that objective. Other units on that objective stay. Control is determined only by which players have units on the objective (see rule 250.6).
 
@@ -211,8 +211,6 @@
 > 300.2.2.2. A unit that entered the battlefield this turn **may** move onto an empty objective or an objective you **control** (see rules 605.2 and 605.3).
 >
 > 300.2.2.3. If a unit enters the battlefield because the last time counter was removed from it (see rule 700.4.4), its controller chooses whether it enters readied or expended, and it gains Blitz until the end of the turn (see rule 800.3.3).
->
-> 300.2.3. **Program [Entity]**: Stays in play; cannot attack.
 >
 > 300.2.4. **Technology [Entity]**: Support or counter-play; cannot attack.
 >
