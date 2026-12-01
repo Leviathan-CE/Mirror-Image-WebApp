@@ -395,19 +395,19 @@ export function HowToPlayPage() {
                             <ul className="list-disc space-y-1 pl-6">
                                 <li>
                                     <Term>Conquer</Term>: When you gain control of an objective,
-                                    gain 3 <GameIcon name="vp" /> right away.
+                                    gain choose a unit that is on the objective and gain <GameIcon name="vp" /> equal to its OC score right away.
                                     Claiming an empty objective does not cause Conquer.
                                 </li>
                                 <li>
-                                    <Term>Hold</Term>: At the start of your turn, gain 3{" "}
-                                    <GameIcon name="vp" /> for each objective you control, then
-                                    check for a win.
+                                    <Term>Hold</Term>: each unit has while on an objective {" "}<GameIcon name="expend" />: gain this unit OC in {" "}
+                                    <GameIcon name="vp" /> then check for a win. (this ability can only be actived once per objective and only on your turn.)
+                                    you cannot active this aiblity on the same objective more than once per tun.
                                 </li>
                                 <li>
                                     Some cards also give or take away <GameIcon name="vp" />.
                                 </li>
                                 <li>
-                                    If you would draw a card from an empty deck target opponent gains 3 <GameIcon name="vp" />
+                                    If you would draw a card from an empty deck target opponent gains 2 <GameIcon name="vp" />
                                     then shuffle your discard pile back into your deck and draw a card.
                                 </li>
                             </ul>
@@ -521,11 +521,11 @@ export function HowToPlayPage() {
                                                 Trigger all abilities with the{" "}
                                                 <GameIcon name="start" /> tag.
                                             </li>
-                                            <li>
+                                            {/* <li>
                                                 <Term>Hold <GameIcon name="vp" />.</Term> Gain 3{" "}
                                                 <GameIcon name="vp" /> for each objective you control,
                                                 then check for a win.
-                                            </li>
+                                            </li> */}
                                             <li>
                                                 Remove a time counter from each card you control in play,
                                                 and resolve any effect triggered when the last time
