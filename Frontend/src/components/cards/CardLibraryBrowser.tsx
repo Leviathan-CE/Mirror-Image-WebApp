@@ -387,11 +387,18 @@ export function CardLibraryBrowser({
         compact ? "shrink-0" : "mb-3"
       )}
     >
+      {/*
+        Compact = side panel: always full-width slider row.
+        sm: is viewport-based, so a narrow panel on a wide
+        screen would otherwise crush slider + SORT together.
+      */}
       <div
-        className={
-          "order-last flex w-full min-w-0 items-center gap-3 "
-          + "sm:order-none sm:w-auto sm:flex-1"
-        }
+        className={cn(
+          "flex min-w-0 items-center gap-3",
+          compact
+            ? "w-full basis-full"
+            : "order-last w-full sm:order-none sm:w-auto sm:flex-1"
+        )}
       >
         <span className="font-buahs93 shrink-0 text-xs tracking-wide text-cyan-100">
           CARD SIZE
@@ -408,7 +415,9 @@ export function CardLibraryBrowser({
           aria-label="Preview card size"
           onChange={(event) =>
             patchPrefs({
-              library_preview_px: clampPreviewPx(Number(event.target.value)),
+              library_preview_px: clampPreviewPx(
+                Number(event.target.value)
+              ),
             })
           }
           className="h-2 min-w-0 flex-1 cursor-pointer accent-cyan-400"
@@ -417,7 +426,12 @@ export function CardLibraryBrowser({
           {previewCardMinPx}px
         </span>
       </div>
-      <label className="flex shrink-0 items-center gap-2 border-l border-cyan-500/25 pl-3">
+      <label
+        className={cn(
+          "flex shrink-0 items-center gap-2",
+          !compact && "border-l border-cyan-500/25 pl-3"
+        )}
+      >
         <span className="font-buahs93 text-xs tracking-wide text-cyan-100">
           SORT
         </span>
@@ -432,7 +446,8 @@ export function CardLibraryBrowser({
           }}
           className={cn(
             "h-8 rounded-none border border-cyan-500/35 bg-black/80 px-2",
-            "font-mono text-xs text-cyan-50 outline-none focus-visible:border-cyan-300"
+            "font-mono text-xs text-cyan-50 outline-none",
+            "focus-visible:border-cyan-300"
           )}
         >
           {LIBRARY_SORT_OPTIONS.map((option) => (
@@ -457,7 +472,8 @@ export function CardLibraryBrowser({
           }}
           className={cn(
             "h-8 rounded-none border border-cyan-500/35 bg-black/80 px-2",
-            "font-mono text-xs text-cyan-50 outline-none focus-visible:border-cyan-300"
+            "font-mono text-xs text-cyan-50 outline-none",
+            "focus-visible:border-cyan-300"
           )}
         >
           {LIBRARY_PAGE_SIZES.map((n) => (
@@ -954,21 +970,28 @@ export function CardLibraryBrowser({
     </>
   )
 
-  // Deck side panel: match STATS — capped height + styled scrollbar.
+  // Deck side panel: filters stay put; only the card grid scrolls.
   if (compact) {
     return (
       <div
         className={cn(
-          "mi-scrollbar flex max-h-[calc(100vh-8rem)]",
-          "min-h-0 flex-col overflow-y-auto pr-1",
+          "flex max-h-[calc(100vh-8rem)] min-h-0 flex-col",
           className
         )}
       >
-        {header}
-        {filters}
-        {paginationBar("top")}
-        {results}
-        {paginationBar("bottom")}
+        <div className="shrink-0">
+          {header}
+          {filters}
+          {paginationBar("top")}
+        </div>
+        <div
+          className={
+            "mi-scrollbar min-h-0 flex-1 overflow-y-auto pr-1"
+          }
+        >
+          {results}
+          {paginationBar("bottom")}
+        </div>
         <CardDetailOverlay
           card={selected}
           change={selectedChange}

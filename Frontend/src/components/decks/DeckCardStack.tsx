@@ -18,7 +18,6 @@ import { DeckCardListRow } from "@/components/decks/DeckCardListRow"
 import type { DeckCardViewMode } from "@/components/decks/DeckCardViewControls"
 import { CardEnlargeOverlay } from "@/components/Playtester/board/CardLargeOverlay"
 import {
-  cardFaceUrl,
   cardGridUrl,
   type DeckCardEntry,
 } from "@/lib/api/decks"
@@ -449,9 +448,9 @@ export function DeckCardStack({
               classification={cardClassification(enlarged)!}
               size="enlarge"
             />
-          ) : cardFaceUrl(enlarged.card) ? (
+          ) : cardGridUrl(enlarged.card) ? (
             <img
-              src={cardFaceUrl(enlarged.card)!}
+              src={cardGridUrl(enlarged.card)!}
               alt={enlarged.card.card_name}
               className="deck-card-enlarge__art clip-angled"
               draggable={false}

@@ -19,12 +19,13 @@ import {
   computePrintoutGridLayout,
   defaultPrintoutFileName,
   printoutPageCount,
+  type DeckPrintoutPhase,
   type DeckPrintoutSlot,
 } from "@/components/decks/deckPrintout.logic"
 import { Button } from "@/components/ui/button"
 import { EditBox } from "@/components/ui/EditBox"
 import type { CardBackOption } from "@/lib/api/assets"
-import { cardFaceUrl } from "@/lib/api/decks"
+import { cardGridUrl } from "@/lib/api/decks"
 
 const PREVIEW_PAGE_W_PX = 220
 
@@ -44,9 +45,19 @@ export type DeckPrintoutDialogProps = {
   duplexEntitled?: boolean
   busy: boolean
   /** Live card-stamp progress while the PDF builds. */
-  progress?: { done: number; total: number } | null
+  progress?: {
+    done: number
+    total: number
+    phase?: DeckPrintoutPhase
+  } | null
   onCancel: () => void
   onGenerate: (options: DeckPrintoutDialogOptions) => void
+}
+
+function printoutPhaseLabel(phase?: DeckPrintoutPhase): string {
+  if (phase === "backs") return "Adding card backs…"
+  if (phase === "saving") return "Saving PDF…"
+  return "Adding cards…"
 }
 
 function PrintoutSheetPreview({
@@ -82,7 +93,7 @@ function PrintoutSheetPreview({
           (layout.originX + col * (layout.cardW + PRINTOUT_GAP_MM)) * scale
         const y =
           (layout.originY + row * (layout.cardH + PRINTOUT_GAP_MM)) * scale
-        const src = showBacks ? cardBackSrc : cardFaceUrl(slot)
+        const src = showBacks ? cardBackSrc : cardGridUrl(slot)
         const label = showBacks ? "Card back" : slot.card_name
         return (
           <div
@@ -357,7 +368,7 @@ export function DeckPrintoutDialog({
                 + "text-xs text-cyan-200/80"
               }
             >
-              <span>Building PDF…</span>
+              <span>{printoutPhaseLabel(progress?.phase)}</span>
               <span>
                 {progress && progress.total > 0
                   ? `${progress.done} / ${progress.total}`
@@ -415,7 +426,9 @@ export function DeckPrintoutDialog({
             className="font-buahs93 h-9 rounded-none bg-orange-600 px-4 text-sm text-white hover:bg-orange-800 disabled:opacity-60"
             onClick={submit}
           >
-            {busy ? "Building PDF…" : "Create PDF"}
+            {busy
+              ? printoutPhaseLabel(progress?.phase)
+              : "Create PDF"}
           </Button>
         </div>
       </div>

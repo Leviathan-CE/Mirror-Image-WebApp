@@ -844,7 +844,10 @@ export function usePlaySession({
       seat: localSeat,
       cardId: template.id,
       name: template.card_name,
-      artPath: template.card_thumbnail_path ?? template.card_art_path,
+      artPath:
+        template.card_grid_path
+        ?? template.card_thumbnail_path
+        ?? template.card_art_path,
       artVersion: template.card_art_version ?? null,
       cost: Array.isArray(template.cost) ? template.cost.map(String) : [],
       x: world?.x,
@@ -913,7 +916,10 @@ export function usePlaySession({
         seat: localSeat,
         cardId: template.id,
         name: template.card_name,
-        artPath: template.card_thumbnail_path ?? template.card_art_path,
+        artPath:
+          template.card_grid_path
+          ?? template.card_thumbnail_path
+          ?? template.card_art_path,
         artVersion: template.card_art_version ?? null,
         cost: Array.isArray(template.cost) ? template.cost.map(String) : [],
         x: world?.x,

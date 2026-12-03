@@ -115,7 +115,7 @@ def test_card_back_rejects_non_staff(client: TestClient) -> None:
 
 def test_card_back_mints_signed_system_path(client: TestClient) -> None:
     if not (SYSTEM_MEDIA_DIR / CARD_BACK_FILE).is_file():
-        pytest.skip("system card_back.png not present in checkout")
+        pytest.skip("system card_back.webp not present in checkout")
 
     response = client.get(
         "/assets/card-back",

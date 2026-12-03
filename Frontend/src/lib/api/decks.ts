@@ -532,7 +532,7 @@ type CardFaceSource = {
   card_art_version?: number | null
 }
 
-/** Full-card face for overlay / print / play — prefers ``card_thumbnail_path``. */
+/** Full-card face for detail swap / high-res — prefers thumbnail. */
 export function cardFaceUrl(
   card: CardFaceSource | null | undefined
 ): string | null {
@@ -544,17 +544,30 @@ export function cardFaceUrl(
 }
 
 /**
- * Small grid face for library / deck / admin tiles.
- * Falls back to full face, then illustration.
+ * Storage path for board tiles, zoom peeks, and playtester art.
+ * Prefers grid WebP, then thumbnail, then illustration.
+ */
+export function cardBoardArtPath(
+  card: CardFaceSource | null | undefined
+): string | null {
+  if (!card) return null
+  return (
+    card.card_grid_path
+    ?? card.card_thumbnail_path
+    ?? card.card_art_path
+    ?? null
+  )
+}
+
+/**
+ * Grid WebP (or fallback) URL for tiles / enlarge / play.
  */
 export function cardGridUrl(
   card: CardFaceSource | null | undefined
 ): string | null {
   if (!card) return null
   return cardArtUrl(
-    card.card_grid_path
-      ?? card.card_thumbnail_path
-      ?? card.card_art_path,
+    cardBoardArtPath(card),
     card.card_art_version
   )
 }

@@ -5,13 +5,14 @@
  * Premium system back stays staff-only via a signed `/media/...` mint.
  */
 
-import { apiBaseUrl, authHeaders, readJsonOrThrow,
+import {
+  apiBaseUrl, authHeaders, readJsonOrThrow,
   apiFetch,
 } from "@/lib/api/client"
 import { cardArtUrl } from "@/lib/api/decks"
 
 /** Public free card back for duplex print (all users). */
-export const FREE_CARD_BACK_SRC = "/images/card_back_free.png"
+export const FREE_CARD_BACK_SRC = "/images/card_back_free.webp"
 
 export const FREE_CARD_BACK_ID = "free"
 export const STANDARD_CARD_BACK_ID = "standard"
