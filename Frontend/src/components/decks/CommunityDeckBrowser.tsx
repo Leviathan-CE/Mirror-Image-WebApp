@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import { EditBox } from "@/components/ui/EditBox"
 import {
   fetchPublicDecks,
-  type DeckSummary,
+  type DeckListTile,
   type PublicDeckColorMode,
   type PublicDeckSort,
 } from "@/lib/api/decks"
@@ -56,7 +56,7 @@ export function CommunityDeckBrowser({
   title,
   description,
 }: CommunityDeckBrowserProps) {
-  const [decks, setDecks] = useState<DeckSummary[]>([])
+  const [decks, setDecks] = useState<DeckListTile[]>([])
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")

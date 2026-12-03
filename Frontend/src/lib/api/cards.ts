@@ -38,6 +38,8 @@ export type CardSummary = {
   card_thumbnail_path?: string | null
   /** Small WebP grid face for library / deck tiles. */
   card_grid_path?: string | null
+  /** Illustration-only WebP (no card frame). */
+  card_art_webp_path?: string | null
   /** Epoch seconds — changes when card art is re-uploaded. */
   card_art_version?: number | null
   invoke_cost?: number
@@ -108,10 +110,28 @@ export type CardLibraryItem = CardSummary & {
   threat_level: string
   /** publish_cards.published — "preview" drives the PREVIEW ribbon. */
   published?: string | null
+  /** Illustration-only WebP (no card frame). */
+  card_art_webp_path?: string | null
+}
+
+/** Slim library grid row — detail loads via fetchCatalogueCard. */
+export type CardLibraryTile = {
+  id: number
+  card_name: string
+  card_grid_path?: string | null
+  card_art_version?: number | null
+  published?: string | null
 }
 
 export type CardLibraryResponse = {
   items: CardLibraryItem[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export type CardLibraryTilesResponse = {
+  items: CardLibraryTile[]
   total: number
   limit: number
   offset: number
@@ -172,21 +192,27 @@ export async function searchCards(
   return readJsonOrThrow<CardSearchHit[]>(response, "card_search_failed")
 }
 
-/** Full catalogue browse with filters; name (`q`) uses the same ranking as search. */
-export async function fetchCardLibrary(
-  query: CardLibraryQuery = {},
-  token?: string | null
-): Promise<CardLibraryResponse> {
-  const url = new URL(`${apiBaseUrl()}/cards/library`)
+function applyCardLibraryQueryParams(
+  url: URL,
+  query: CardLibraryQuery
+): void {
   const q = query.q?.trim()
   if (q) url.searchParams.set("q", q)
   const description = query.description?.trim()
-  if (description) url.searchParams.set("description", description)
+  if (description) {
+    url.searchParams.set("description", description)
+  }
   if (query.invokeCostMin != null) {
-    url.searchParams.set("invoke_cost_min", String(query.invokeCostMin))
+    url.searchParams.set(
+      "invoke_cost_min",
+      String(query.invokeCostMin)
+    )
   }
   if (query.invokeCostMax != null) {
-    url.searchParams.set("invoke_cost_max", String(query.invokeCostMax))
+    url.searchParams.set(
+      "invoke_cost_max",
+      String(query.invokeCostMax)
+    )
   }
   for (const color of query.colors ?? []) {
     const colorToken = color.trim()
@@ -209,9 +235,34 @@ export async function fetchCardLibrary(
   if (room) url.searchParams.set("room", room)
   url.searchParams.set("limit", String(query.limit ?? 48))
   url.searchParams.set("offset", String(query.offset ?? 0))
+}
 
+/** Full catalogue browse with filters; name (`q`) uses the same ranking as search. */
+export async function fetchCardLibrary(
+  query: CardLibraryQuery = {},
+  token?: string | null
+): Promise<CardLibraryResponse> {
+  const url = new URL(`${apiBaseUrl()}/cards/library`)
+  applyCardLibraryQueryParams(url, query)
   const response = await apiFetch(url, { headers: authHeaders(token) })
-  return readJsonOrThrow<CardLibraryResponse>(response, "card_library_failed")
+  return readJsonOrThrow<CardLibraryResponse>(
+    response,
+    "card_library_failed"
+  )
+}
+
+/** Slim grid browse — id + WebP + preview flag only. */
+export async function fetchCardLibraryTiles(
+  query: CardLibraryQuery = {},
+  token?: string | null
+): Promise<CardLibraryTilesResponse> {
+  const url = new URL(`${apiBaseUrl()}/cards/library/tiles`)
+  applyCardLibraryQueryParams(url, query)
+  const response = await apiFetch(url, { headers: authHeaders(token) })
+  return readJsonOrThrow<CardLibraryTilesResponse>(
+    response,
+    "card_library_tiles_failed"
+  )
 }
 
 export async function fetchCardFacets(
@@ -314,6 +365,14 @@ export async function fetchCatalogueCard(
       typeof raw.card_grid_path === "string"
         ? raw.card_grid_path
         : null,
+    card_art_webp_path:
+      typeof raw.card_art_webp_path === "string"
+        ? raw.card_art_webp_path
+        : null,
+    card_art_version:
+      typeof raw.card_art_version === "number"
+        ? raw.card_art_version
+        : asNumber(raw.card_art_version) || undefined,
     card_set_name: String(raw.card_set_name ?? ""),
     rarity: String(raw.rarity ?? ""),
     description: String(raw.description ?? ""),

@@ -212,13 +212,16 @@ GET {origin}/{card_art_path}
 
 Cache the PNG on the client. Do not download every thumbnail on every launch. `exp` is a few hours; a cached file outlives the URL.
 
-Staff upload (Bearer admin/developer):
+Staff upload (Bearer admin/developer). Unity encodes WebP before POST —
+the server does **not** store full PNG masters:
 
 ```http
 POST /cards/                  create row
-POST /cards/{id}/art          illustration PNG
-POST /cards/{id}/thumbnail    full-card PNG
+POST /cards/{id}/art          illustration WebP → illustration_webp_path
+POST /cards/{id}/thumbnail    face WebP → card_grid_path (alias: /grid)
 ```
+
+`400 {kind}_webp_required` if the body is not WebP.
 
 Admin browse: `/cards/admin/library`, `/cards/admin/bulk`, `/cards/admin/delete`.
 

@@ -43,6 +43,8 @@ def card_publish_status_for_media_key(key: str) -> str | None:
                      WHERE c.card_thumbnail_path IN (%(full)s, %(key)s)
                         OR c.illustration_thumbnail_path
                            IN (%(full)s, %(key)s)
+                        OR c.illustration_webp_path
+                           IN (%(full)s, %(key)s)
                         OR c.card_grid_path IN (%(full)s, %(key)s)
                      LIMIT 1
                     """,

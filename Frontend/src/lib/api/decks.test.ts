@@ -5,7 +5,9 @@ import {
   cardBoardArtPath,
   cardFaceUrl,
   cardGridUrl,
+  cardIllustrationUrl,
   deckCoverUrl,
+  fetchDeckCards,
   fetchDeckDetail,
 } from "@/lib/api/decks"
 
@@ -118,13 +120,61 @@ describe("cardFaceUrl", () => {
     expect(url).toContain("v=3")
   })
 
-  it("falls back to illustration when no thumbnail exists", () => {
+  it("falls back to framed grid WebP, not illustration art", () => {
+    const url = cardFaceUrl({
+      card_grid_path: "media/set/card_grid.webp",
+      card_art_path: "media/set/art_only.png",
+      card_art_version: 1,
+    })
+    expect(url).toContain("card_grid.webp")
+    expect(url).not.toContain("art_only.png")
+  })
+
+  it("does not use illustration-only art as a face", () => {
     expect(
       cardFaceUrl({
         card_art_path: "media/set/art_only.png",
         card_art_version: 1,
       })
+    ).toBeNull()
+  })
+})
+
+describe("cardIllustrationUrl", () => {
+  it("prefers illustration WebP over source PNG", () => {
+    const url = cardIllustrationUrl({
+      card_art_webp_path: "media/set/art.webp",
+      card_art_path: "media/set/art_only.png",
+      card_art_version: 2,
+    })
+
+    expect(url).toContain("art.webp")
+    expect(url).toContain("v=2")
+    expect(url).not.toContain("art_only.png")
+  })
+
+  it("falls back to source illustration PNG", () => {
+    expect(
+      cardIllustrationUrl({
+        card_art_path: "media/set/art_only.png",
+      })
     ).toContain("art_only.png")
+  })
+})
+
+describe("fetchDeckCards", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("requests board tiles with an optional room code", async () => {
+    const fetchMock = stubFetch([])
+
+    await fetchDeckCards(7, "jwt-token", "AB12CD")
+
+    const url = requestedUrl(fetchMock)
+    expect(url.pathname).toBe("/decks/7/cards")
+    expect(url.searchParams.get("room")).toBe("AB12CD")
   })
 })
 

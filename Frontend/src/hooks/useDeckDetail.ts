@@ -8,7 +8,11 @@ import {
 } from "react"
 
 import { ApiError } from "@/lib/api/client"
-import { fetchDeckDetail, type DeckDetail } from "@/lib/api/decks"
+import {
+  fetchDeckCards,
+  fetchDeckDetail,
+  type DeckDetail,
+} from "@/lib/api/decks"
 
 export type DeckLoadStatus = "loading" | "ready" | "error"
 
@@ -22,8 +26,9 @@ export type UseDeckDetailResult = {
 }
 
 /**
- * Deck detail loader. `room` is a playtest room code — passing it pools card
- * visibility across the two seated players, so a refetch is triggered when the
+ * Deck detail loader. Meta and cards fetch in parallel.
+ * `room` is a playtest room code — passing it pools card visibility
+ * across the two seated players, so a refetch is triggered when the
  * room changes.
  */
 export function useDeckDetail(
@@ -34,7 +39,7 @@ export function useDeckDetail(
   const [deck, setDeck] = useState<DeckDetail | null>(null)
   const [status, setStatus] = useState<DeckLoadStatus>("loading")
   const [errorText, setErrorText] = useState("")
-  /** Deck id currently held in state — used to tell a reload from a new deck. */
+  /** Deck id currently held in state — reload vs new deck. */
   const loadedIdRef = useRef<number | null>(null)
 
   const loadDeck = useCallback(
@@ -49,11 +54,18 @@ export function useDeckDetail(
 
       if (!opts?.silent) setStatus("loading")
       try {
-        const detail = await fetchDeckDetail(deckId, token, room)
+        const [detail, cards] = await Promise.all([
+          fetchDeckDetail(deckId, token, room),
+          fetchDeckCards(deckId, token, room),
+        ])
+        const merged: DeckDetail = {
+          ...detail,
+          cards,
+        }
         loadedIdRef.current = deckId
-        setDeck(detail)
+        setDeck(merged)
         setStatus("ready")
-        return detail
+        return merged
       } catch (error) {
         loadedIdRef.current = null
         setDeck(null)
@@ -74,11 +86,17 @@ export function useDeckDetail(
   )
 
   useEffect(() => {
-    // Re-resolving the same deck (room pooling turning on, a new token) must
-    // not flash "loading": the playtester clears the table whenever its deck
-    // stops being ready, which would blank a dealt board mid-session.
+    // Re-resolving the same deck (room pooling / token) must not flash
+    // "loading": the playtester clears the table when deck stops ready.
     void loadDeck({ silent: loadedIdRef.current === deckId })
   }, [deckId, loadDeck])
 
-  return { deck, setDeck, status, errorText, setErrorText, loadDeck }
+  return {
+    deck,
+    setDeck,
+    status,
+    errorText,
+    setErrorText,
+    loadDeck,
+  }
 }

@@ -185,6 +185,12 @@ def fetch_deck_cards(
     bypass: bool = False,
     include_preview: bool = False,
 ) -> list[DeckCardEntry]:
+    """
+    Board tiles for a deck — grid WebP + face path + stats.
+
+    Drops illustration PNG and keywords (rules load via GET /cards/{id}).
+    Keeps card_thumbnail_path so printouts still get full faces.
+    """
     sql = """
         SELECT
             dhc.card_id,
@@ -193,7 +199,6 @@ def fetch_deck_cards(
             dhc.category_id,
             dc.name,
             dhc.sort_order,
-            c.illustration_thumbnail_path,
             c.card_thumbnail_path,
             c.card_grid_path,
             c.invoke_cost,
@@ -215,8 +220,7 @@ def fetch_deck_cards(
             c.is_augment,
             c.has_tlv,
             c.has_invoke_cost,
-            pc.published,
-            c.keywords
+            pc.published
         FROM deck_has_cards dhc
         JOIN cards c ON c.id = dhc.card_id
         JOIN deck_categories dc ON dc.id = dhc.category_id
@@ -227,7 +231,10 @@ def fetch_deck_cards(
     if category_id is not None:
         sql += " AND dhc.category_id = %(category_id)s"
         params["category_id"] = category_id
-    sql += " ORDER BY dc.sort_order ASC, dhc.sort_order ASC, c.card_name ASC"
+    sql += (
+        " ORDER BY dc.sort_order ASC, dhc.sort_order ASC,"
+        " c.card_name ASC"
+    )
 
     cur.execute(sql, params)
     entries: list[DeckCardEntry] = []
@@ -235,36 +242,36 @@ def fetch_deck_cards(
         card = CardSummary(
             id=int(row[0]),
             card_name=row[1],
-            card_art_path=signed_media_path(row[6]),
-            card_thumbnail_path=signed_media_path(row[7]),
-            card_grid_path=signed_media_path(row[8]),
-            invoke_cost=int(row[9] or 0),
-            types_line=row[10] or "",
+            card_art_path=None,
+            card_thumbnail_path=signed_media_path(row[6]),
+            card_grid_path=signed_media_path(row[7]),
+            invoke_cost=int(row[8] or 0),
+            types_line=row[9] or "",
             card_art_version=(
-                int(row[11]) if row[11] is not None else None
+                int(row[10]) if row[10] is not None else None
             ),
-            cost=list(row[12] or []),
-            hand_size=int(row[13] or 0),
-            ram_capacity=int(row[14] or 0),
-            power_capacity=int(row[15] or 0),
-            metal_capacity=int(row[16] or 0),
-            spirit_capacity=int(row[17] or 0),
-            steel_capacity=int(row[18] or 0),
-            time_capacity=int(row[19] or 0),
-            lif_capacity=int(row[20] or 0),
+            cost=list(row[11] or []),
+            hand_size=int(row[12] or 0),
+            ram_capacity=int(row[13] or 0),
+            power_capacity=int(row[14] or 0),
+            metal_capacity=int(row[15] or 0),
+            spirit_capacity=int(row[16] or 0),
+            steel_capacity=int(row[17] or 0),
+            time_capacity=int(row[18] or 0),
+            lif_capacity=int(row[19] or 0),
             threat_level=str(
-                row[21] if row[21] is not None else "0"
+                row[20] if row[20] is not None else "0"
             ),
-            super_types=list(row[22] or []),
-            sub_types=list(row[23] or []),
-            is_pilot=bool(row[24]),
-            is_augment=bool(row[25]),
-            has_tlv=bool(row[26]),
-            has_invoke_cost=bool(row[27]),
-            keywords=list(row[29] or []),
+            super_types=list(row[21] or []),
+            sub_types=list(row[22] or []),
+            is_pilot=bool(row[23]),
+            is_augment=bool(row[24]),
+            has_tlv=bool(row[25]),
+            has_invoke_cost=bool(row[26]),
+            keywords=[],
         )
         published = (
-            str(row[28]).strip() if row[28] is not None else None
+            str(row[27]).strip() if row[27] is not None else None
         )
         entry = DeckCardEntry(
             quantity=int(row[2]),
@@ -277,7 +284,7 @@ def fetch_deck_cards(
             published=published,
         )
         kind = deck_card_classification(
-            row[28],
+            row[27],
             bypass=bypass,
             include_preview=include_preview,
         )
@@ -287,7 +294,9 @@ def fetch_deck_cards(
             entry = entry.model_copy(
                 update={
                     **overrides,
-                    "card": entry.card.model_copy(update=card_overrides),
+                    "card": entry.card.model_copy(
+                        update=card_overrides
+                    ),
                     "published": None,
                 }
             )
@@ -349,7 +358,10 @@ def next_category_sort_order(cur, deck_id: int) -> int:
 # Art only. The full-card thumbnail includes the frame and costs.
 PILOT_ART_SELECT = """
             (
-                SELECT c.illustration_thumbnail_path
+                SELECT COALESCE(
+                    c.illustration_webp_path,
+                    c.illustration_thumbnail_path
+                )
                   FROM deck_has_cards dhc
                   JOIN deck_categories dc ON dc.id = dhc.category_id
                   JOIN cards c ON c.id = dhc.card_id
@@ -358,6 +370,16 @@ PILOT_ART_SELECT = """
                  ORDER BY dhc.sort_order ASC NULLS LAST, dhc.card_id ASC
                  LIMIT 1
             ) AS card_art_path,
+            (
+                SELECT c.illustration_webp_path
+                  FROM deck_has_cards dhc
+                  JOIN deck_categories dc ON dc.id = dhc.category_id
+                  JOIN cards c ON c.id = dhc.card_id
+                 WHERE dhc.deck_id = d.id
+                   AND lower(btrim(dc.name)) = 'pilot'
+                 ORDER BY dhc.sort_order ASC NULLS LAST, dhc.card_id ASC
+                 LIMIT 1
+            ) AS card_art_webp_path,
             (
                 SELECT EXTRACT(EPOCH FROM c.updated_at)::bigint
                   FROM deck_has_cards dhc
@@ -371,12 +393,22 @@ PILOT_ART_SELECT = """
 """
 
 
-def fetch_pilot_card_art(cur, deck_id: int) -> tuple[str | None, int | None]:
-    """Pilot illustration for a deck tile. Not the full card."""
+def fetch_pilot_card_art(
+    cur, deck_id: int
+) -> tuple[str | None, str | None, int | None]:
+    """
+    Pilot illustration for a deck tile.
+
+    Returns (display_path, webp_path, version). display prefers WebP.
+    """
     cur.execute(
         """
         SELECT
-            c.illustration_thumbnail_path,
+            COALESCE(
+                c.illustration_webp_path,
+                c.illustration_thumbnail_path
+            ),
+            c.illustration_webp_path,
             EXTRACT(EPOCH FROM c.updated_at)::bigint
           FROM deck_has_cards dhc
           JOIN deck_categories dc ON dc.id = dhc.category_id
@@ -390,9 +422,13 @@ def fetch_pilot_card_art(cur, deck_id: int) -> tuple[str | None, int | None]:
     )
     art = cur.fetchone()
     if not art:
-        return None, None
-    version = int(art[1]) if art[1] is not None else None
-    return signed_media_path(art[0]), version
+        return None, None, None
+    version = int(art[2]) if art[2] is not None else None
+    return (
+        signed_media_path(art[0]),
+        signed_media_path(art[1]),
+        version,
+    )
 
 
 def summary_from_owner_row(
@@ -404,6 +440,7 @@ def summary_from_owner_row(
     tags: list[str] | None = None,
     liked_by_me: bool = False,
     card_art_path: str | None = None,
+    card_art_webp_path: str | None = None,
     card_art_version: int | None = None,
     identity_cost: list[str] | None = None,
 ) -> DeckSummary:
@@ -420,6 +457,7 @@ def summary_from_owner_row(
         tags=list(tags or []),
         liked_by_me=liked_by_me,
         card_art_path=card_art_path,
+        card_art_webp_path=card_art_webp_path,
         card_art_version=card_art_version,
         identity_cost=list(identity_cost or []),
     )
@@ -434,12 +472,17 @@ def summary_with_community(
 ) -> DeckSummary:
     stats = community_fields(cur, int(row[0]), viewer_id=viewer_id)
     deck_id = int(row[0])
-    art_path, art_version = fetch_pilot_card_art(cur, deck_id)
-    identity_cost = fetch_deck_identity_costs(cur, [deck_id]).get(deck_id, [])
+    art_path, art_webp, art_version = fetch_pilot_card_art(
+        cur, deck_id
+    )
+    identity_cost = fetch_deck_identity_costs(cur, [deck_id]).get(
+        deck_id, []
+    )
     return summary_from_owner_row(
         row,
         card_count_value,
         card_art_path=art_path,
+        card_art_webp_path=art_webp,
         card_art_version=art_version,
         identity_cost=identity_cost,
         **stats,

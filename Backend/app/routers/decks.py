@@ -91,6 +91,7 @@ from app.decks.schemas import (
     DeckCreateRequest,
     DeckDetail,
     DeckListPage,
+    DeckListTile,
     DeckSummary,
     DeckTagBody,
     DeckTagSuggestion,
@@ -305,7 +306,6 @@ def list_public_decks(
         SELECT
             d.id,
             d.name,
-            d.description,
             d.cover_image_path,
             uhd.is_public,
             u.user_name,
@@ -358,35 +358,43 @@ def list_public_decks(
 
     total = int(rows[0][13]) if rows else 0
     items = [
-        DeckSummary(
+        DeckListTile(
             id=row[0],
             name=row[1],
-            description=row[2],
-            cover_image_path=signed_media_path(row[3]),
-            is_public=bool(row[4]),
-            author_name=row[5],
-            card_count=int(row[6] or 0),
-            like_count=int(row[7] or 0),
-            view_count=int(row[8] or 0),
-            tags=list(row[9] or []),
-            liked_by_me=bool(row[10]) if user_id is not None else False,
-            card_art_path=signed_media_path(row[11]),
-            card_art_version=int(row[12]) if row[12] is not None else None,
+            cover_image_path=signed_media_path(row[2]),
+            is_public=bool(row[3]),
+            author_name=row[4],
+            card_count=int(row[5] or 0),
+            like_count=int(row[6] or 0),
+            view_count=int(row[7] or 0),
+            tags=list(row[8] or []),
+            liked_by_me=(
+                bool(row[9]) if user_id is not None else False
+            ),
+            card_art_path=signed_media_path(row[10]),
+            card_art_webp_path=signed_media_path(row[11]),
+            card_art_version=(
+                int(row[12]) if row[12] is not None else None
+            ),
             identity_cost=identity_by_deck.get(int(row[0]), []),
         )
         for row in rows
     ]
-    return DeckListPage(items=items, total=total, limit=limit, offset=offset)
+    return DeckListPage(
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
-@router.get("/me", response_model=list[DeckSummary])
+@router.get("/me", response_model=list[DeckListTile])
 def list_my_decks(user_id: int = Depends(get_current_user_id)):
-    """Return decks owned by the current user."""
+    """Return decks owned by the current user (list tiles, no description)."""
     sql = f"""
         SELECT
             d.id,
             d.name,
-            d.description,
             d.cover_image_path,
             uhd.is_public,
             u.user_name,
@@ -417,16 +425,18 @@ def list_my_decks(user_id: int = Depends(get_current_user_id)):
         raise _db_unavailable(e) from e
 
     return [
-        DeckSummary(
+        DeckListTile(
             id=row[0],
             name=row[1],
-            description=row[2],
-            cover_image_path=signed_media_path(row[3]),
-            is_public=bool(row[4]),
-            author_name=row[5],
-            card_count=int(row[6] or 0),
-            card_art_path=signed_media_path(row[7]),
-            card_art_version=int(row[8]) if row[8] is not None else None,
+            cover_image_path=signed_media_path(row[2]),
+            is_public=bool(row[3]),
+            author_name=row[4],
+            card_count=int(row[5] or 0),
+            card_art_path=signed_media_path(row[6]),
+            card_art_webp_path=signed_media_path(row[7]),
+            card_art_version=(
+                int(row[8]) if row[8] is not None else None
+            ),
             identity_cost=identity_by_deck.get(int(row[0]), []),
         )
         for row in rows
@@ -584,16 +594,17 @@ def get_deck(
     include_preview: bool = Depends(get_optional_include_preview),
 ):
     """
-    Deck metadata, categories, and cards.
+    Deck metadata and categories (no embedded cards).
 
+    Cards load from GET /decks/{id}/cards as board tiles.
     Public decks: anyone. Private decks: owner or staff.
-    Preview / unpublished cards are classified stubs unless the viewer
-    is entitled (subscriber preview, unpublished_cards grant, or admin).
     Mutations still require ownership on write routes.
 
-    Increments `view_count` when a non-owner opens the deck — playtest room
-    reads are excluded, since both clients refetch on every join.
+    Increments `view_count` when a non-owner opens the deck — playtest
+    room reads are excluded, since both clients refetch on every join.
     """
+    # Visibility flags kept for parity with cards route / room unlock.
+    _ = (publish_bypass, include_preview)
     try:
         with get_connection() as conn:
             with conn.cursor() as cur:
@@ -608,19 +619,17 @@ def get_deck(
                     allow_private=room_private or staff_reader,
                 )
                 owner_id = int(row[7])
-                owner_view = user_id is not None and user_id == owner_id
-                if pooled is None and not owner_view and not staff_reader:
+                owner_view = (
+                    user_id is not None and user_id == owner_id
+                )
+                if (
+                    pooled is None
+                    and not owner_view
+                    and not staff_reader
+                ):
                     increment_deck_view(cur, deck_id)
 
                 categories = fetch_deck_categories(cur, deck_id)
-                cards = fetch_deck_cards(
-                    cur,
-                    deck_id,
-                    bypass=publish_bypass or bool(pooled and pooled.bypass),
-                    include_preview=(
-                        include_preview or bool(pooled and pooled.include_preview)
-                    ),
-                )
                 count = card_count(cur, deck_id)
                 summary = summary_with_community(
                     cur, row, count, viewer_id=user_id
@@ -635,7 +644,10 @@ def get_deck(
                 )
                 price_row = cur.fetchone()
                 price = None
-                if price_row is not None and price_row[0] is not None:
+                if (
+                    price_row is not None
+                    and price_row[0] is not None
+                ):
                     price = int(price_row[0])
                 summary = summary.model_copy(
                     update={"print_price_cents": price}
@@ -644,7 +656,11 @@ def get_deck(
     except OperationalError as e:
         raise _db_unavailable(e) from e
 
-    return DeckDetail(**summary.model_dump(), categories=categories, cards=cards)
+    return DeckDetail(
+        **summary.model_dump(),
+        categories=categories,
+        cards=[],
+    )
 
 
 @router.post("/{deck_id}/like", response_model=DeckSummary)
@@ -1095,23 +1111,47 @@ def delete_deck_category(
 def list_deck_cards(
     deck_id: int,
     category_id: int | None = Query(default=None, gt=0),
+    room: str | None = Query(default=None, max_length=16),
     user_id: int | None = Depends(get_optional_user_id),
+    staff_reader: bool = Depends(get_optional_is_admin),
     publish_bypass: bool = Depends(get_optional_publish_bypass),
     include_preview: bool = Depends(get_optional_include_preview),
 ):
-    """List cards in a readable deck (public or owned), optionally by category."""
+    """
+    Board tiles for a readable deck (public or owned).
+
+    Optional ``room`` pools playtest visibility like GET /decks/{id}.
+    """
     try:
         with get_connection() as conn:
             with conn.cursor() as cur:
-                require_readable_deck(cur, deck_id=deck_id, user_id=user_id)
+                pooled = resolve_room_visibility(
+                    cur,
+                    code=room,
+                    deck_id=deck_id,
+                    user_id=user_id,
+                )
+                room_private = bool(pooled and pooled.allow_private)
+                require_readable_deck(
+                    cur,
+                    deck_id=deck_id,
+                    user_id=user_id,
+                    allow_private=room_private or staff_reader,
+                )
                 if category_id is not None:
-                    require_category_on_deck(cur, deck_id, category_id)
+                    require_category_on_deck(
+                        cur, deck_id, category_id
+                    )
                 return fetch_deck_cards(
                     cur,
                     deck_id,
                     category_id,
-                    bypass=publish_bypass,
-                    include_preview=include_preview,
+                    bypass=publish_bypass
+                    or bool(pooled and pooled.bypass),
+                    include_preview=(
+                        include_preview
+                        or bool(pooled and pooled.include_preview)
+                    ),
                 )
     except OperationalError as e:
         raise _db_unavailable(e) from e

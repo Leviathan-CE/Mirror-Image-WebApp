@@ -22,6 +22,8 @@ class CardSummary(BaseModel):
     card_thumbnail_path: str | None = None
     # Small WebP grid face for library / deck / admin tiles.
     card_grid_path: str | None = None
+    # Illustration-only WebP (DB: illustration_webp_path).
+    card_art_webp_path: str | None = None
     # Epoch seconds from cards.updated_at — bust browser image cache.
     # Stored in DB as illustration_thumbnail_path.
     card_art_version: int | None = None
@@ -63,5 +65,21 @@ class CardLibraryItem(CardSummary):
     description: str = ""
     keywords: list[Any] = Field(default_factory=list)
     show_help_text: bool = True
+    # publish_cards.published — used for the PREVIEW ribbon.
+    published: str | None = None
+
+
+class CardLibraryTile(BaseModel):
+    """
+    Slim library grid row — identity + grid WebP + preview flag.
+
+    Full text / capacities load via GET /cards/{id} on detail or add.
+    Keep aligned with Frontend ``CardLibraryTile`` in ``lib/api/cards.ts``.
+    """
+
+    id: int
+    card_name: str
+    card_grid_path: str | None = None
+    card_art_version: int | None = None
     # publish_cards.published — used for the PREVIEW ribbon.
     published: str | None = None

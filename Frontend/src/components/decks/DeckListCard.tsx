@@ -20,8 +20,10 @@ import {
 import { ApiError } from "@/lib/api/client"
 import {
   deleteDeck,
+  fetchDeckDetail,
   updateDeck,
-  cardArtUrl,
+  cardIllustrationUrl,
+  type DeckListTile,
   type DeckSummary,
 } from "@/lib/api/decks"
 import {
@@ -33,7 +35,7 @@ import { ROUTES } from "@/lib/route"
 import { cn } from "@/lib/utils"
 
 type DeckListCardProps = {
-  deck: DeckSummary
+  deck: DeckListTile
   locked?: boolean
   /** Owner tools: edit / delete. Off for community browse. */
   canManage?: boolean
@@ -67,11 +69,18 @@ export function DeckListCard({
   const [isPublic, setIsPublic] = useState(deck.is_public)
   const label = deck.name ?? `Deck #${deck.id}`
 
-  function beginEdit() {
+  async function beginEdit() {
     setName(deck.name ?? "")
     setDescription(deck.description ?? "")
     setIsPublic(deck.is_public)
     setEditing(true)
+    if (deck.description != null || !token) return
+    try {
+      const detail = await fetchDeckDetail(deck.id, token)
+      setDescription(detail.description ?? "")
+    } catch {
+      /* keep empty description; user can still edit */
+    }
   }
 
   function cancelEdit() {
@@ -187,7 +196,7 @@ export function DeckListCard({
     )
   }
 
-  const artSrc = cardArtUrl(deck.card_art_path, deck.card_art_version)
+  const artSrc = cardIllustrationUrl(deck)
   const identityColors = cardColorIdentity(deck.identity_cost)
 
   return (
@@ -323,7 +332,9 @@ export function DeckListCard({
               {
                 id: "edit",
                 label: "Edit details",
-                onSelect: beginEdit,
+                onSelect: () => {
+                  void beginEdit()
+                },
               },
               {
                 id: "delete",
@@ -350,7 +361,9 @@ export function DeckListCard({
               id: "edit",
               label: "Edit details",
               disabled: locked || saving,
-              onSelect: beginEdit,
+              onSelect: () => {
+                void beginEdit()
+              },
             },
             {
               id: "delete",
