@@ -17,15 +17,11 @@ class CardSummary(BaseModel):
 
     id: int
     card_name: str
-    card_art_path: str | None = None
-    # Full-card face (DB: card_thumbnail_path) for overlay / print / play.
-    card_thumbnail_path: str | None = None
-    # Small WebP grid face for library / deck / admin tiles.
-    card_grid_path: str | None = None
     # Illustration-only WebP (DB: illustration_webp_path).
-    card_art_webp_path: str | None = None
+    card_art_path: str | None = None
+    # Framed face WebP (DB: card_grid_path) for tiles / print / play.
+    card_grid_path: str | None = None
     # Epoch seconds from cards.updated_at — bust browser image cache.
-    # Stored in DB as illustration_thumbnail_path.
     card_art_version: int | None = None
     invoke_cost: int = 0
     # Invoke-cost icon list (LIF, MET, GEN2, …) — used by playtester Accumulate.

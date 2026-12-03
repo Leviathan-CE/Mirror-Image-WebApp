@@ -39,7 +39,6 @@ class AdminCardItem(BaseModel):
     published: str
     is_deprecated: bool = False
     card_art_path: str | None = None
-    card_thumbnail_path: str | None = None
     card_grid_path: str | None = None
     card_art_version: int | None = None
 
@@ -216,8 +215,7 @@ def admin_browse_cards(
                         c.lagality,
                         COALESCE(p.published, 'not published'),
                         c.is_deprecated,
-                        c.illustration_thumbnail_path,
-                        c.card_thumbnail_path,
+                        c.illustration_webp_path,
                         c.card_grid_path,
                         EXTRACT(EPOCH FROM c.updated_at)::bigint,
                         c.super_types
@@ -256,12 +254,11 @@ def admin_browse_cards(
             published=row[5] or "not published",
             is_deprecated=bool(row[6]),
             card_art_path=signed_media_path(row[7]),
-            card_thumbnail_path=signed_media_path(row[8]),
-            card_grid_path=signed_media_path(row[9]),
+            card_grid_path=signed_media_path(row[8]),
             card_art_version=(
-                int(row[10]) if row[10] is not None else None
+                int(row[9]) if row[9] is not None else None
             ),
-            super_types=list(row[11] or []),
+            super_types=list(row[10] or []),
         )
         for row in rows
     ]
@@ -306,8 +303,7 @@ def admin_get_card(
                         c.keywords,
                         c.show_help_text,
                         c.threat_level,
-                        c.illustration_thumbnail_path,
-                        c.card_thumbnail_path,
+                        c.illustration_webp_path,
                         c.card_grid_path,
                         EXTRACT(EPOCH FROM c.updated_at)::bigint,
                         c.is_pilot,
@@ -366,26 +362,25 @@ def admin_get_card(
         show_help_text=bool(row[11]),
         threat_level=str(row[12] if row[12] is not None else "0"),
         card_art_path=signed_media_path(row[13]),
-        card_thumbnail_path=signed_media_path(row[14]),
-        card_grid_path=signed_media_path(row[15]),
+        card_grid_path=signed_media_path(row[14]),
         card_art_version=(
-            int(row[16]) if row[16] is not None else None
+            int(row[15]) if row[15] is not None else None
         ),
-        is_pilot=bool(row[17]),
-        is_augment=bool(row[18]),
-        hand_size=int(row[19] or 0),
-        ram_capacity=int(row[20] or 0),
-        power_capacity=int(row[21] or 0),
-        metal_capacity=int(row[22] or 0),
-        spirit_capacity=int(row[23] or 0),
-        steel_capacity=int(row[24] or 0),
-        time_capacity=int(row[25] or 0),
-        lif_capacity=int(row[26] or 0),
-        has_invoke_cost=bool(row[27]),
-        has_tlv=bool(row[28]),
-        lagality=row[29] or "Legal",
-        published=row[30] or "not published",
-        is_deprecated=bool(row[31]),
+        is_pilot=bool(row[16]),
+        is_augment=bool(row[17]),
+        hand_size=int(row[18] or 0),
+        ram_capacity=int(row[19] or 0),
+        power_capacity=int(row[20] or 0),
+        metal_capacity=int(row[21] or 0),
+        spirit_capacity=int(row[22] or 0),
+        steel_capacity=int(row[23] or 0),
+        time_capacity=int(row[24] or 0),
+        lif_capacity=int(row[25] or 0),
+        has_invoke_cost=bool(row[26]),
+        has_tlv=bool(row[27]),
+        lagality=row[28] or "Legal",
+        published=row[29] or "not published",
+        is_deprecated=bool(row[30]),
     )
 
 

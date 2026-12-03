@@ -17,13 +17,9 @@ CREATE TABLE IF NOT EXISTS cards (
     sub_types    JSONB NOT NULL DEFAULT '[]'::jsonb,
     types_line   TEXT NOT NULL DEFAULT '',
 
-    card_thumbnail_path TEXT DEFAULT NULL,
-    card_thumbnail_mime_type TEXT DEFAULT NULL,
-    -- Small WebP for library/deck grids (derived from card_thumbnail_path).
+    -- Framed face WebP from Unity (POST /cards/{id}/thumbnail or /grid).
     card_grid_path TEXT DEFAULT NULL,
-    illustration_thumbnail_path TEXT DEFAULT NULL,
-    illustration_thumbnail_mime_type TEXT DEFAULT NULL,
-    -- WebP derivative of illustration_thumbnail_path (deck wash / UI).
+    -- Illustration-only WebP from Unity (POST /cards/{id}/art).
     illustration_webp_path TEXT DEFAULT NULL,
 
     keywords     JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -78,12 +74,8 @@ CREATE INDEX IF NOT EXISTS idx_cards_card_number ON cards (card_number);
 
 
 COMMENT ON TABLE cards IS 'CardData ScriptableObject — lists as JSONB.';
-COMMENT ON COLUMN cards.card_thumbnail_path IS 'Full-card PNG from Unity Assets/!thumbnail (POST /cards/{id}/thumbnail).';
-COMMENT ON COLUMN cards.card_thumbnail_mime_type IS 'Content-Type for full-card thumbnail (e.g. image/png).';
-COMMENT ON COLUMN cards.card_grid_path IS 'Small WebP grid face derived from card_thumbnail_path (library / deck tiles).';
-COMMENT ON COLUMN cards.illustration_thumbnail_path IS 'Art-only PNG from Unity Assets/!thumb_art (POST /cards/{id}/art); exposed as card_art_path in API JSON.';
-COMMENT ON COLUMN cards.illustration_thumbnail_mime_type IS 'Content-Type for illustration thumb art (e.g. image/png).';
-COMMENT ON COLUMN cards.illustration_webp_path IS 'WebP derivative of illustration_thumbnail_path (deck wash / UI art); exposed as card_art_webp_path.';
+COMMENT ON COLUMN cards.card_grid_path IS 'Framed face WebP from Unity (POST /cards/{id}/thumbnail or /grid).';
+COMMENT ON COLUMN cards.illustration_webp_path IS 'Illustration-only WebP from Unity (POST /cards/{id}/art); exposed as card_art_path.';
 COMMENT ON COLUMN cards.cost IS 'List<Costs> as JSON array';
 COMMENT ON COLUMN cards.super_types IS 'List<SuperType> as JSON array';
 COMMENT ON COLUMN cards.sub_types IS 'List<SubTpye> as JSON array';

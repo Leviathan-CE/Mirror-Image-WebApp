@@ -23,9 +23,8 @@ export type DeckListTile = {
   view_count?: number
   tags?: string[]
   liked_by_me?: boolean
+  /** Pilot illustration WebP wash. */
   card_art_path?: string | null
-  /** Illustration-only WebP wash when available. */
-  card_art_webp_path?: string | null
   card_art_version?: number | null
   /** Pilot invoke-cost pips (deck colour identity). */
   identity_cost?: string[]
@@ -550,62 +549,46 @@ export function cardArtUrl(
 }
 
 type CardFaceSource = {
-  card_thumbnail_path?: string | null
   card_art_path?: string | null
-  card_art_webp_path?: string | null
   card_grid_path?: string | null
   card_art_version?: number | null
 }
 
 /**
- * Illustration-only art URL — prefers WebP wash, then source PNG.
+ * Illustration-only WebP URL (deck wash / overlays).
  * Do not use for print faces.
  */
 export function cardIllustrationUrl(
   card: CardFaceSource | null | undefined
 ): string | null {
   if (!card) return null
-  return cardArtUrl(
-    card.card_art_webp_path ?? card.card_art_path,
-    card.card_art_version
-  )
+  return cardArtUrl(card.card_art_path, card.card_art_version)
 }
 
 /**
- * Framed card face for detail / high-res.
- * Prefer full-face thumbnail, then grid WebP (framed). Do not fall back
- * to illustration-only art — that has no card bits.
+ * Framed card face WebP for detail / print / play.
+ * Do not fall back to illustration-only art — that has no card bits.
  */
 export function cardFaceUrl(
   card: CardFaceSource | null | undefined
 ): string | null {
   if (!card) return null
-  return cardArtUrl(
-    card.card_thumbnail_path
-      ?? card.card_grid_path
-      ?? null,
-    card.card_art_version
-  )
+  return cardArtUrl(card.card_grid_path ?? null, card.card_art_version)
 }
 
 /**
  * Storage path for board tiles, zoom peeks, and playtester art.
- * Prefers grid WebP, then thumbnail, then illustration.
+ * Framed grid WebP only.
  */
 export function cardBoardArtPath(
   card: CardFaceSource | null | undefined
 ): string | null {
   if (!card) return null
-  return (
-    card.card_grid_path
-    ?? card.card_thumbnail_path
-    ?? card.card_art_path
-    ?? null
-  )
+  return card.card_grid_path ?? null
 }
 
 /**
- * Grid WebP (or fallback) URL for tiles / enlarge / play.
+ * Framed face WebP URL for tiles / enlarge / play.
  */
 export function cardGridUrl(
   card: CardFaceSource | null | undefined

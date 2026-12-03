@@ -24,10 +24,8 @@ class DeckListTile(BaseModel):
     view_count: int = 0
     tags: list[str] = Field(default_factory=list)
     liked_by_me: bool = False
-    # Pilot illustration on the deck tile (no frame or costs).
+    # Pilot illustration WebP on the deck tile (no frame or costs).
     card_art_path: str | None = None
-    # Prefer WebP wash when present (illustration_webp_path).
-    card_art_webp_path: str | None = None
     card_art_version: int | None = None
     # Pilot invoke cost pips (deck-building identity).
     identity_cost: list[str] = Field(default_factory=list)

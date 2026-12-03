@@ -22,7 +22,6 @@ export type CardSearchHit = {
   card_set_name: string
   rarity: string
   card_art_path: string | null
-  card_thumbnail_path?: string | null
   card_grid_path?: string | null
   card_art_version?: number | null
 }
@@ -34,12 +33,10 @@ export type CardSearchHit = {
 export type CardSummary = {
   id: number
   card_name: string
-  card_art_path: string | null
-  card_thumbnail_path?: string | null
-  /** Small WebP grid face for library / deck tiles. */
-  card_grid_path?: string | null
   /** Illustration-only WebP (no card frame). */
-  card_art_webp_path?: string | null
+  card_art_path: string | null
+  /** Framed face WebP for library / deck / print / play. */
+  card_grid_path?: string | null
   /** Epoch seconds — changes when card art is re-uploaded. */
   card_art_version?: number | null
   invoke_cost?: number
@@ -110,8 +107,6 @@ export type CardLibraryItem = CardSummary & {
   threat_level: string
   /** publish_cards.published — "preview" drives the PREVIEW ribbon. */
   published?: string | null
-  /** Illustration-only WebP (no card frame). */
-  card_art_webp_path?: string | null
 }
 
 /** Slim library grid row — detail loads via fetchCatalogueCard. */
@@ -357,17 +352,9 @@ export async function fetchCatalogueCard(
     card_name: String(raw.card_name ?? `Card #${id}`),
     card_art_path:
       typeof raw.card_art_path === "string" ? raw.card_art_path : null,
-    card_thumbnail_path:
-      typeof raw.card_thumbnail_path === "string"
-        ? raw.card_thumbnail_path
-        : null,
     card_grid_path:
       typeof raw.card_grid_path === "string"
         ? raw.card_grid_path
-        : null,
-    card_art_webp_path:
-      typeof raw.card_art_webp_path === "string"
-        ? raw.card_art_webp_path
         : null,
     card_art_version:
       typeof raw.card_art_version === "number"

@@ -356,7 +356,7 @@ def list_public_decks(
     except OperationalError as e:
         raise _db_unavailable(e) from e
 
-    total = int(rows[0][13]) if rows else 0
+    total = int(rows[0][12]) if rows else 0
     items = [
         DeckListTile(
             id=row[0],
@@ -372,9 +372,8 @@ def list_public_decks(
                 bool(row[9]) if user_id is not None else False
             ),
             card_art_path=signed_media_path(row[10]),
-            card_art_webp_path=signed_media_path(row[11]),
             card_art_version=(
-                int(row[12]) if row[12] is not None else None
+                int(row[11]) if row[11] is not None else None
             ),
             identity_cost=identity_by_deck.get(int(row[0]), []),
         )
@@ -433,9 +432,8 @@ def list_my_decks(user_id: int = Depends(get_current_user_id)):
             author_name=row[4],
             card_count=int(row[5] or 0),
             card_art_path=signed_media_path(row[6]),
-            card_art_webp_path=signed_media_path(row[7]),
             card_art_version=(
-                int(row[8]) if row[8] is not None else None
+                int(row[7]) if row[7] is not None else None
             ),
             identity_cost=identity_by_deck.get(int(row[0]), []),
         )

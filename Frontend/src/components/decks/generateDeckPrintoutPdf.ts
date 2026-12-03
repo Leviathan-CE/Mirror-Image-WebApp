@@ -4,7 +4,7 @@
  * Optional duplex: each face sheet is followed by a mirrored back sheet
  * (pass `cardBackUrl` — free public back for users, or staff premium).
  *
- * Faces prefer grid WebP (~400px). All embeds are print-DPI JPEGs so
+ * Faces use grid WebP (~1000px). All embeds are print-DPI JPEGs so
  * jsPDF stays light; the UI yields between stamps so the bar can paint.
  */
 
@@ -27,7 +27,7 @@ import {
 } from "@/components/decks/deckPrintout.logic"
 import { cardGridUrl } from "@/lib/api/decks"
 
-/** Home-print density — ~400px at default card width. */
+/** Home-print density — ~1000px source WebP stamped at this DPI. */
 export const PRINTOUT_DPI = 150
 const PRINT_JPEG_QUALITY = 0.82
 

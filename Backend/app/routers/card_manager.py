@@ -194,15 +194,13 @@ class CardArtUploaded(BaseModel):
     """
     Response after illustration WebP upload.
 
-    ``card_art_path`` is the signed illustration WebP path (no PNG on disk).
+    ``card_art_path`` is the signed illustration WebP path.
     """
 
     id: int
     card_art_path: str
     card_art_size_bytes: int
     card_art_version: int | None = None
-    card_art_webp_path: str | None = None
-
 
 
 class CardByNameResponse(BaseModel):
@@ -244,8 +242,6 @@ class CardByNameResponse(BaseModel):
     lagality: str
     card_art_path: str | None = None
     card_art_mime_type: str | None = None
-    card_art_webp_path: str | None = None
-    card_thumbnail_path: str | None = None
     card_grid_path: str | None = None
     card_art_version: int | None = None
 
@@ -300,18 +296,11 @@ def _card_row_to_response(row) -> CardByNameResponse:
         lagality=row["lagality"],
         card_art_path=signed_media_path(
             row.get("illustration_webp_path")
-            or row["illustration_thumbnail_path"]
         ),
         card_art_mime_type=(
             "image/webp"
             if row.get("illustration_webp_path")
-            else row["illustration_thumbnail_mime_type"]
-        ),
-        card_art_webp_path=signed_media_path(
-            row.get("illustration_webp_path")
-        ),
-        card_thumbnail_path=signed_media_path(
-            row.get("card_thumbnail_path")
+            else None
         ),
         card_grid_path=signed_media_path(
             row.get("card_grid_path")
@@ -360,13 +349,6 @@ def _library_row_to_item(row) -> CardLibraryItem:
         threat_level=str(row["threat_level"] if row["threat_level"] is not None else "0"),
         card_art_path=signed_media_path(
             row.get("illustration_webp_path")
-            or row["illustration_thumbnail_path"]
-        ),
-        card_art_webp_path=signed_media_path(
-            row.get("illustration_webp_path")
-        ),
-        card_thumbnail_path=signed_media_path(
-            row["card_thumbnail_path"]
         ),
         card_grid_path=signed_media_path(row["card_grid_path"]),
         card_art_version=int(version) if version is not None else None,
@@ -497,7 +479,6 @@ class CardSearchHit(BaseModel):
     card_set_name: str
     rarity: str
     card_art_path: str | None = None
-    card_thumbnail_path: str | None = None
     card_grid_path: str | None = None
     card_art_version: int | None = None
 
@@ -535,8 +516,7 @@ def search_cards(
                         c.card_name,
                         c.card_set_name,
                         c.rarity,
-                        c.illustration_thumbnail_path,
-                        c.card_thumbnail_path,
+                        c.illustration_webp_path,
                         c.card_grid_path,
                         EXTRACT(EPOCH FROM c.updated_at)::bigint
                       FROM cards c
@@ -573,10 +553,9 @@ def search_cards(
             card_set_name=row[2],
             rarity=row[3],
             card_art_path=signed_media_path(row[4]),
-            card_thumbnail_path=signed_media_path(row[5]),
-            card_grid_path=signed_media_path(row[6]),
+            card_grid_path=signed_media_path(row[5]),
             card_art_version=(
-                int(row[7]) if row[7] is not None else None
+                int(row[6]) if row[6] is not None else None
             ),
         )
         for row in rows
@@ -800,9 +779,7 @@ def browse_card_library(
                         cards.keywords,
                         cards.show_help_text,
                         cards.threat_level,
-                        cards.illustration_thumbnail_path,
                         cards.illustration_webp_path,
-                        cards.card_thumbnail_path,
                         cards.card_grid_path,
                         EXTRACT(EPOCH FROM cards.updated_at)::bigint
                             AS card_art_version,
@@ -1192,7 +1169,6 @@ async def upload_card_art(
         card_art_path=signed,
         card_art_size_bytes=size_bytes,
         card_art_version=version,
-        card_art_webp_path=signed,
     )
 
 
@@ -1237,8 +1213,6 @@ async def _store_webp_derivative(
         update_sql = """
             UPDATE cards
                SET card_grid_path = %(stored_path)s,
-                   card_thumbnail_path = NULL,
-                   card_thumbnail_mime_type = NULL,
                    updated_at = NOW()
              WHERE id = %(card_id)s
         """
@@ -1246,8 +1220,6 @@ async def _store_webp_derivative(
         update_sql = """
             UPDATE cards
                SET illustration_webp_path = %(stored_path)s,
-                   illustration_thumbnail_path = NULL,
-                   illustration_thumbnail_mime_type = NULL,
                    updated_at = NOW()
              WHERE id = %(card_id)s
         """

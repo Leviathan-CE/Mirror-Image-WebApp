@@ -73,6 +73,5 @@ def test_art_accepts_webp(client, admin_headers, sample_card_id):
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body.get("card_art_webp_path") or body.get("card_art_path")
-    path = body.get("card_art_webp_path") or body["card_art_path"]
-    assert "sig=" in path
+    assert body.get("card_art_path")
+    assert "sig=" in body["card_art_path"]
