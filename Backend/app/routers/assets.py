@@ -23,7 +23,6 @@ router = APIRouter(prefix="/assets", tags=["assets"])
 # System card-back WebP; face grids are ~1000px from Unity uploads.
 SYSTEM_MEDIA_DIR = Path(__file__).resolve().parent.parent / "system_media"
 CARD_BACK_FILE = "card_back.webp"
-CARD_BACK_FILE = "card_back.webp"
 CARD_BACK_KEY = f"system/{CARD_BACK_FILE}"
 
 
