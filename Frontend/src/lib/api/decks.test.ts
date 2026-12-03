@@ -5,7 +5,9 @@ import {
   cardBoardArtPath,
   cardFaceUrl,
   cardGridUrl,
+  cardIllustrationUrl,
   deckCoverUrl,
+  fetchDeckCards,
   fetchDeckDetail,
 } from "@/lib/api/decks"
 
@@ -107,45 +109,81 @@ describe("cardArtUrl", () => {
 })
 
 describe("cardFaceUrl", () => {
-  it("prefers the full-card thumbnail over illustration art", () => {
+  it("uses framed grid WebP only", () => {
     const url = cardFaceUrl({
-      card_thumbnail_path: "media/set/card_thumbnail.png",
-      card_art_path: "media/set/art_only.png",
+      card_grid_path: "media/set/card_grid.webp",
+      card_art_path: "media/set/art_only.webp",
       card_art_version: 3,
     })
 
-    expect(url).toContain("card_thumbnail.png")
+    expect(url).toContain("card_grid.webp")
     expect(url).toContain("v=3")
+    expect(url).not.toContain("art_only.webp")
   })
 
-  it("falls back to illustration when no thumbnail exists", () => {
+  it("does not use illustration-only art as a face", () => {
     expect(
       cardFaceUrl({
-        card_art_path: "media/set/art_only.png",
+        card_art_path: "media/set/art_only.webp",
         card_art_version: 1,
       })
-    ).toContain("art_only.png")
+    ).toBeNull()
+  })
+})
+
+describe("cardIllustrationUrl", () => {
+  it("uses illustration WebP path", () => {
+    const url = cardIllustrationUrl({
+      card_art_path: "media/set/art.webp",
+      card_art_version: 2,
+    })
+
+    expect(url).toContain("art.webp")
+    expect(url).toContain("v=2")
+  })
+})
+
+describe("fetchDeckCards", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("requests board tiles with an optional room code", async () => {
+    const fetchMock = stubFetch([])
+
+    await fetchDeckCards(7, "jwt-token", "AB12CD")
+
+    const url = requestedUrl(fetchMock)
+    expect(url.pathname).toBe("/decks/7/cards")
+    expect(url.searchParams.get("room")).toBe("AB12CD")
   })
 })
 
 describe("cardBoardArtPath", () => {
-  it("prefers grid over thumbnail and illustration", () => {
+  it("returns grid WebP only", () => {
     expect(
       cardBoardArtPath({
         card_grid_path: "media/set/card_grid.webp",
-        card_thumbnail_path: "media/set/card_thumbnail.png",
-        card_art_path: "media/set/art_only.png",
+        card_art_path: "media/set/art_only.webp",
       })
     ).toBe("media/set/card_grid.webp")
   })
+
+  it("does not fall back to illustration", () => {
+    expect(
+      cardBoardArtPath({
+        card_art_path: "media/set/art_only.webp",
+      })
+    ).toBeNull()
+  })
 })
 
+
 describe("cardGridUrl", () => {
-  it("prefers the grid path over full face", () => {
+  it("uses the grid path", () => {
     const url = cardGridUrl({
       card_grid_path: "media/set/card_grid.webp",
-      card_thumbnail_path: "media/set/card_thumbnail.png",
-      card_art_path: "media/set/art_only.png",
+      card_art_path: "media/set/art_only.webp",
       card_art_version: 4,
     })
 
@@ -153,18 +191,12 @@ describe("cardGridUrl", () => {
     expect(url).toContain("v=4")
   })
 
-  it("falls back to full face then illustration", () => {
+  it("returns null without a grid face", () => {
     expect(
       cardGridUrl({
-        card_thumbnail_path: "media/set/card_thumbnail.png",
-        card_art_version: 1,
+        card_art_path: "media/set/art_only.webp",
       })
-    ).toContain("card_thumbnail.png")
-    expect(
-      cardGridUrl({
-        card_art_path: "media/set/art_only.png",
-      })
-    ).toContain("art_only.png")
+    ).toBeNull()
   })
 })
 

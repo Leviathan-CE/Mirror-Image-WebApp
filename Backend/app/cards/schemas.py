@@ -17,13 +17,11 @@ class CardSummary(BaseModel):
 
     id: int
     card_name: str
+    # Illustration-only WebP (DB: illustration_webp_path).
     card_art_path: str | None = None
-    # Full-card face (DB: card_thumbnail_path) for overlay / print / play.
-    card_thumbnail_path: str | None = None
-    # Small WebP grid face for library / deck / admin tiles.
+    # Framed face WebP (DB: card_grid_path) for tiles / print / play.
     card_grid_path: str | None = None
     # Epoch seconds from cards.updated_at — bust browser image cache.
-    # Stored in DB as illustration_thumbnail_path.
     card_art_version: int | None = None
     invoke_cost: int = 0
     # Invoke-cost icon list (LIF, MET, GEN2, …) — used by playtester Accumulate.
@@ -63,5 +61,21 @@ class CardLibraryItem(CardSummary):
     description: str = ""
     keywords: list[Any] = Field(default_factory=list)
     show_help_text: bool = True
+    # publish_cards.published — used for the PREVIEW ribbon.
+    published: str | None = None
+
+
+class CardLibraryTile(BaseModel):
+    """
+    Slim library grid row — identity + grid WebP + preview flag.
+
+    Full text / capacities load via GET /cards/{id} on detail or add.
+    Keep aligned with Frontend ``CardLibraryTile`` in ``lib/api/cards.ts``.
+    """
+
+    id: int
+    card_name: str
+    card_grid_path: str | None = None
+    card_art_version: int | None = None
     # publish_cards.published — used for the PREVIEW ribbon.
     published: str | None = None

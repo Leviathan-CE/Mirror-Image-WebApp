@@ -13,6 +13,7 @@ export type DeckEntryFixtureOverrides = Partial<
   card_id?: number
   card_name?: string
   card_art_path?: string | null
+  card_grid_path?: string | null
   card_art_version?: number | null
   invoke_cost?: number
   has_invoke_cost?: boolean
@@ -43,6 +44,7 @@ export function deckEntry(
     card_id,
     card_name,
     card_art_path,
+    card_grid_path,
     card_art_version,
     invoke_cost,
     has_invoke_cost,
@@ -77,6 +79,7 @@ export function deckEntry(
     id,
     card_name: cardPartial?.card_name ?? card_name ?? `Card ${id}`,
     card_art_path: cardPartial?.card_art_path ?? card_art_path ?? null,
+    card_grid_path: cardPartial?.card_grid_path ?? card_grid_path ?? null,
     card_art_version: cardPartial?.card_art_version ?? card_art_version,
     invoke_cost: cardPartial?.invoke_cost ?? invoke_cost,
     has_invoke_cost: cardPartial?.has_invoke_cost ?? has_invoke_cost,

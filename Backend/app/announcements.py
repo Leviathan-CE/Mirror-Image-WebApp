@@ -74,13 +74,13 @@ def card_image_path(cur, card_id: int, face: str) -> str | None:
     if card_id <= 0:
         return None
     column = (
-        "illustration_thumbnail_path"
+        "illustration_webp_path"
         if face == "art"
-        else "card_thumbnail_path"
+        else "card_grid_path"
     )
     if column not in {
-        "illustration_thumbnail_path",
-        "card_thumbnail_path",
+        "illustration_webp_path",
+        "card_grid_path",
     }:
         return None
     cur.execute(

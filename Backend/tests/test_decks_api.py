@@ -177,8 +177,13 @@ def test_public_deck_readable_without_auth(
         assert catalogue.status_code == 200
         page = catalogue.json()
         assert "items" in page
-        assert any(d["id"] == deck_id for d in page["items"])
+        match = next(d for d in page["items"] if d["id"] == deck_id)
+        assert "description" not in match
         assert isinstance(page["total"], int)
+
+        detail = client.get(f"/decks/{deck_id}")
+        assert detail.status_code == 200
+        assert detail.json()["cards"] == []
 
         cards = client.get(f"/decks/{deck_id}/cards")
         assert cards.status_code == 200

@@ -13,7 +13,11 @@ import {
   PublicTextField,
 } from "@/components/ui/PublicTextField"
 import { ApiError } from "@/lib/api/client"
-import { createDeck, fetchMyDecks, type DeckSummary } from "@/lib/api/decks"
+import {
+  createDeck,
+  fetchMyDecks,
+  type DeckListTile,
+} from "@/lib/api/decks"
 import {
   isPublicTextClean,
   PROFANITY_REJECTED,
@@ -44,7 +48,7 @@ export function MainPage() {
   const { user, token, isAuthenticated } = useAuth()
   const { flushServerPrefs } = useUserPreferences()
   const [tab, setTab] = useState<DeckTab>("mine")
-  const [myDecks, setMyDecks] = useState<DeckSummary[]>([])
+  const [myDecks, setMyDecks] = useState<DeckListTile[]>([])
   const [myStatus, setMyStatus] = useState<FetchStatus>("idle")
   const [errorText, setErrorText] = useState("")
   const [creating, setCreating] = useState(false)

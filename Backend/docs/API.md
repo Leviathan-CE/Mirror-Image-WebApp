@@ -196,10 +196,11 @@ GET /cards/facets
 
 There is **no** `GET /cards/{id}/art`. Those paths are **POST** (staff upload from the card editor).
 
-`card_art_path` is a signed relative URL:
+`card_art_path` is a signed relative URL for illustration WebP.
+`card_grid_path` is the signed framed face WebP (tiles / print / play).
 
 ```text
-media/<set>/<file>.png?exp=<epoch>&sig=<hmac>
+media/<set>/<file>.webp?exp=<epoch>&sig=<hmac>
 ```
 
 Fetch:
@@ -208,17 +209,20 @@ Fetch:
 GET {origin}/{card_art_path}
 ```
 
-`200` + `image/png`. Bad, expired, or unknown signature → `404` (same body whether the file exists or not). `media/` is the HTTP route, not the disk folder. The signature is the permission; classified cards return no path.
+`200` + `image/webp`. Bad, expired, or unknown signature → `404` (same body whether the file exists or not). `media/` is the HTTP route, not the disk folder. The signature is the permission; classified cards return no path.
 
-Cache the PNG on the client. Do not download every thumbnail on every launch. `exp` is a few hours; a cached file outlives the URL.
+Cache WebP on the client. Do not download every face on every launch. `exp` is a few hours; a cached file outlives the URL. Append `?v=<card_art_version>` (or `&v=`) to bust cache after re-upload.
 
-Staff upload (Bearer admin/developer):
+Staff upload (Bearer admin/developer). Unity encodes WebP before POST —
+the server stores those bytes only (no PNG masters):
 
 ```http
 POST /cards/                  create row
-POST /cards/{id}/art          illustration PNG
-POST /cards/{id}/thumbnail    full-card PNG
+POST /cards/{id}/art          illustration WebP → illustration_webp_path
+POST /cards/{id}/thumbnail    face WebP → card_grid_path (alias: /grid)
 ```
+
+`400 {kind}_webp_required` if the body is not WebP.
 
 Admin browse: `/cards/admin/library`, `/cards/admin/bulk`, `/cards/admin/delete`.
 
@@ -312,7 +316,7 @@ App errors (`401` / `403` / `409` / `503`) usually:
 3. `POST` JSON with `UploadHandlerRaw` and `Content-Type: application/json`. `UnityWebRequest.Post` form-encoding will `422`.
 4. Save `access_token`. Send `Authorization: Bearer …` on `/auth/me` and player routes.
 5. Catalogue: `GET /cards/all_cards` → `{ items: [...] }`. Art: `GET origin + card_art_path` → `downloadHandler.data`.
-6. Cache JSON + PNG on `Application.persistentDataPath`. Skip the image GET when the file already exists.
+6. Cache JSON + WebP on `Application.persistentDataPath`. Skip the image GET when the file already exists.
 7. Treat `/docs` as the live list of fields after any backend change.
 
 The card **editor** Unity project POSTs cards and art. The **game** Unity project GETs the catalogue and media. Both use this same API. They do not share ScriptableObject folders.

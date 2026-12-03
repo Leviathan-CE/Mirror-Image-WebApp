@@ -25,11 +25,12 @@ from app.card_publish import (
     get_optional_include_preview,
     get_optional_publish_bypass,
 )
-from app.cards.schemas import CardLibraryItem
+from app.cards.schemas import CardLibraryItem, CardLibraryTile
 from app.card_images import (
+    art_webp_filename,
     grid_filename,
+    relative_art_webp_path,
     relative_grid_path,
-    write_card_grid_webp,
 )
 from app.media_urls import signed_media_path
 from app.inbox_pubsub import publish_inbox_changed
@@ -177,21 +178,29 @@ class CardCreated(BaseModel):
 
 
 class CardThumbnailUploaded(BaseModel):
-    """Response returned after a full-card thumbnail is stored on disk."""
+    """
+    Response after a card-face WebP grid upload.
+
+    Legacy field name ``thumbnail_path`` holds the signed grid WebP path.
+    """
 
     id: int
     thumbnail_path: str
     thumbnail_size_bytes: int
+    card_grid_path: str | None = None
 
 
 class CardArtUploaded(BaseModel):
-    """Response returned after thumb-art is stored and linked on the card row."""
+    """
+    Response after illustration WebP upload.
+
+    ``card_art_path`` is the signed illustration WebP path.
+    """
 
     id: int
     card_art_path: str
     card_art_size_bytes: int
     card_art_version: int | None = None
-
 
 
 class CardByNameResponse(BaseModel):
@@ -233,6 +242,8 @@ class CardByNameResponse(BaseModel):
     lagality: str
     card_art_path: str | None = None
     card_art_mime_type: str | None = None
+    card_grid_path: str | None = None
+    card_art_version: int | None = None
 
 
 # cards.* only — JOIN filter tables must not appear in the SELECT list.
@@ -283,9 +294,31 @@ def _card_row_to_response(row) -> CardByNameResponse:
         lif_capacity=row["lif_capacity"],
         hand_size=row["hand_size"],
         lagality=row["lagality"],
-        card_art_path=signed_media_path(row["illustration_thumbnail_path"]),
-        card_art_mime_type=row["illustration_thumbnail_mime_type"],
+        card_art_path=signed_media_path(
+            row.get("illustration_webp_path")
+        ),
+        card_art_mime_type=(
+            "image/webp"
+            if row.get("illustration_webp_path")
+            else None
+        ),
+        card_grid_path=signed_media_path(
+            row.get("card_grid_path")
+        ),
+        card_art_version=_row_art_version(row),
     )
+
+
+def _row_art_version(row) -> int | None:
+    updated = row.get("updated_at")
+    if updated is None:
+        return None
+    if hasattr(updated, "timestamp"):
+        return int(updated.timestamp())
+    try:
+        return int(updated)
+    except (TypeError, ValueError):
+        return None
 
 
 def _library_row_to_item(row) -> CardLibraryItem:
@@ -314,8 +347,9 @@ def _library_row_to_item(row) -> CardLibraryItem:
         keywords=list(row["keywords"] or []),
         show_help_text=bool(row["show_help_text"]),
         threat_level=str(row["threat_level"] if row["threat_level"] is not None else "0"),
-        card_art_path=signed_media_path(row["illustration_thumbnail_path"]),
-        card_thumbnail_path=signed_media_path(row["card_thumbnail_path"]),
+        card_art_path=signed_media_path(
+            row.get("illustration_webp_path")
+        ),
         card_grid_path=signed_media_path(row["card_grid_path"]),
         card_art_version=int(version) if version is not None else None,
         is_pilot=bool(row["is_pilot"]),
@@ -445,7 +479,6 @@ class CardSearchHit(BaseModel):
     card_set_name: str
     rarity: str
     card_art_path: str | None = None
-    card_thumbnail_path: str | None = None
     card_grid_path: str | None = None
     card_art_version: int | None = None
 
@@ -483,8 +516,7 @@ def search_cards(
                         c.card_name,
                         c.card_set_name,
                         c.rarity,
-                        c.illustration_thumbnail_path,
-                        c.card_thumbnail_path,
+                        c.illustration_webp_path,
                         c.card_grid_path,
                         EXTRACT(EPOCH FROM c.updated_at)::bigint
                       FROM cards c
@@ -521,10 +553,9 @@ def search_cards(
             card_set_name=row[2],
             rarity=row[3],
             card_art_path=signed_media_path(row[4]),
-            card_thumbnail_path=signed_media_path(row[5]),
-            card_grid_path=signed_media_path(row[6]),
+            card_grid_path=signed_media_path(row[5]),
             card_art_version=(
-                int(row[7]) if row[7] is not None else None
+                int(row[6]) if row[6] is not None else None
             ),
         )
         for row in rows
@@ -533,6 +564,13 @@ def search_cards(
 
 class CardLibraryResponse(BaseModel):
     items: list[CardLibraryItem]
+    total: int
+    limit: int
+    offset: int
+
+
+class CardLibraryTilesResponse(BaseModel):
+    items: list[CardLibraryTile]
     total: int
     limit: int
     offset: int
@@ -741,8 +779,7 @@ def browse_card_library(
                         cards.keywords,
                         cards.show_help_text,
                         cards.threat_level,
-                        cards.illustration_thumbnail_path,
-                        cards.card_thumbnail_path,
+                        cards.illustration_webp_path,
                         cards.card_grid_path,
                         EXTRACT(EPOCH FROM cards.updated_at)::bigint
                             AS card_art_version,
@@ -778,6 +815,162 @@ def browse_card_library(
 
     items = [_library_row_to_item(row) for row in rows]
     return CardLibraryResponse(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/library/tiles", response_model=CardLibraryTilesResponse)
+def browse_card_library_tiles(
+    q: str | None = Query(default=None, max_length=80),
+    description: str | None = Query(default=None, max_length=200),
+    invoke_cost_min: int | None = Query(default=None, ge=0, le=99),
+    invoke_cost_max: int | None = Query(default=None, ge=0, le=99),
+    color: list[str] | None = Query(default=None),
+    types_line: str | None = Query(default=None, max_length=80),
+    super_type: str | None = Query(default=None, max_length=60),
+    sub_type: str | None = Query(default=None, max_length=60),
+    card_printing: list[str] | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    sort: str = Query(
+        default="name",
+        description=(
+            "Result order: name | name_desc | invoke | "
+            "invoke_desc | relevance"
+        ),
+    ),
+    room: str | None = Query(default=None, max_length=16),
+    publish_bypass: bool = Depends(get_optional_publish_bypass),
+    include_preview: bool = Depends(get_optional_include_preview),
+    user_id: int | None = Depends(get_optional_user_id),
+):
+    """
+    Slim library grid rows (id + grid WebP + preview flag).
+
+    Same filters / visibility as /cards/library. Full card text loads
+    via GET /cards/{id} when the client opens detail or adds to a deck.
+    """
+    filter_where: list[str] = []
+    params: dict[str, Any] = {
+        "limit": limit,
+        "offset": offset,
+    }
+
+    filter_state = apply_catalogue_filters(
+        filter_where,
+        params,
+        q=q,
+        description=description,
+        invoke_cost_min=invoke_cost_min,
+        invoke_cost_max=invoke_cost_max,
+        color=color,
+        types_line=types_line,
+        super_type=super_type,
+        sub_type=sub_type,
+        card_printing=card_printing,
+    )
+
+    try:
+        with get_connection() as conn:
+            with _card_cursor(conn) as cur:
+                pooled = resolve_room_member_visibility(
+                    cur, code=room, user_id=user_id
+                )
+                is_resource = (
+                    (super_type or "").strip().lower() == "resource"
+                )
+                visibility = catalogue_visibility_sql(
+                    "cards",
+                    bypass=publish_bypass
+                    or (pooled is not None and is_resource),
+                    include_preview=(
+                        include_preview
+                        or bool(pooled and pooled.include_preview)
+                    ),
+                )
+                where_sql = " AND ".join(
+                    [
+                        "is_deprecated = false",
+                        visibility,
+                        *filter_where,
+                    ]
+                )
+                order_sql = catalogue_order_sql(
+                    filter_state.has_name_query,
+                    sort=sort,
+                    has_sub_type_query=filter_state.has_sub_type_query,
+                )
+
+                cur.execute(
+                    f"""
+                    SELECT COUNT(*)::int AS total
+                      FROM cards
+                     WHERE {where_sql}
+                    """,
+                    params,
+                )
+                total = int(cur.fetchone()["total"])
+
+                cur.execute(
+                    f"""
+                    SELECT
+                        cards.id,
+                        cards.card_name,
+                        cards.card_grid_path,
+                        EXTRACT(EPOCH FROM cards.updated_at)::bigint
+                            AS card_art_version,
+                        pc.published
+                      FROM cards
+                      LEFT JOIN publish_cards pc
+                        ON pc.card_id = cards.id
+                     WHERE {where_sql}
+                     ORDER BY {order_sql}
+                     LIMIT %(limit)s OFFSET %(offset)s
+                    """,
+                    params,
+                )
+                rows = cur.fetchall()
+    except OperationalError as e:
+        logger.warning("db error on card library tiles: %s", e)
+        raise HTTPException(
+            status_code=503,
+            detail="database_unavailable",
+        ) from e
+    except Exception as e:
+        logger.exception(
+            "unexpected error on card library tiles: %s",
+            e,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="card_library_tiles_failed",
+        ) from e
+
+    items: list[CardLibraryTile] = []
+    for row in rows:
+        version = row["card_art_version"]
+        published_raw = row["published"]
+        published = None
+        if published_raw is not None:
+            published = str(published_raw).strip()
+        items.append(
+            CardLibraryTile(
+                id=int(row["id"]),
+                card_name=row["card_name"],
+                card_grid_path=signed_media_path(
+                    row["card_grid_path"]
+                ),
+                card_art_version=(
+                    int(version) if version is not None else None
+                ),
+                published=published,
+            )
+        )
+
+    return CardLibraryTilesResponse(
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 # Unity catalogue dump: GET {origin}/cards/all_cards
@@ -925,24 +1118,33 @@ async def upload_card_thumbnail(
     _admin_id: int = Depends(get_current_staff_user_id),
 ):
     """
-    Upload a full-card PNG from Unity ``Assets/!thumbnail``.
+    Upload a card-face **WebP** (Unity encodes from ``Assets/!thumbnail``).
 
-    Updates ``card_thumbnail_path`` / ``card_thumbnail_mime_type``.
+    Stores ``card_grid_path`` only — full PNG faces are not kept on the
+    server. Legacy path name ``/thumbnail`` is kept for Unity clients.
     """
-
-    relative_path, size_bytes, _version = await _store_card_image_file(
+    relative_path, size_bytes, _version = await _store_webp_derivative(
         card_id,
         file,
-        kind="thumbnail",
-        file_suffix="thumbnail",
-        path_column="card_thumbnail_path",
-        mime_column="card_thumbnail_mime_type",
+        kind="grid",
     )
+    signed = signed_media_path(relative_path) or relative_path
     return CardThumbnailUploaded(
         id=card_id,
-        thumbnail_path=signed_media_path(relative_path) or relative_path,
+        thumbnail_path=signed,
         thumbnail_size_bytes=size_bytes,
+        card_grid_path=signed,
     )
+
+
+@router.post("/{card_id}/grid", response_model=CardThumbnailUploaded)
+async def upload_card_grid(
+    card_id: int,
+    file: UploadFile = File(...),
+    _admin_id: int = Depends(get_current_staff_user_id),
+):
+    """Upload card-face WebP into ``card_grid_path`` (alias of /thumbnail)."""
+    return await upload_card_thumbnail(card_id, file, _admin_id)
 
 
 @router.post("/{card_id}/art", response_model=CardArtUploaded)
@@ -952,81 +1154,72 @@ async def upload_card_art(
     _admin_id: int = Depends(get_current_staff_user_id),
 ):
     """
-    Upload illustration-only art from Unity ``Assets/!thumb_art``.
+    Upload illustration-only **WebP** (Unity encodes from ``!thumb_art``).
 
-    Updates ``illustration_thumbnail_path`` (API JSON: ``card_art_path``).
+    Stores ``illustration_webp_path`` only — source PNGs stay in Unity.
     """
-
-    relative_path, size_bytes, version = await _store_card_image_file(
+    relative_path, size_bytes, version = await _store_webp_derivative(
         card_id,
         file,
         kind="art",
-        file_suffix="thumb_art",
-        path_column="illustration_thumbnail_path",
-        mime_column="illustration_thumbnail_mime_type",
     )
+    signed = signed_media_path(relative_path) or relative_path
     return CardArtUploaded(
         id=card_id,
-        card_art_path=signed_media_path(relative_path) or relative_path,
+        card_art_path=signed,
         card_art_size_bytes=size_bytes,
         card_art_version=version,
     )
 
 
-async def _store_card_image_file(
+async def _store_webp_derivative(
     card_id: int,
     file: UploadFile,
     *,
     kind: str,
-    file_suffix: str,
-    path_column: str,
-    mime_column: str,
 ) -> tuple[str, int, int | None]:
+    """
+    Store a client-encoded WebP as grid face or illustration wash.
+
+    ``kind`` is ``grid`` or ``art``. PNG/JPEG uploads are rejected — Unity
+    must encode before POST so the server never keeps full masters.
+    """
+    if kind not in ("grid", "art"):
+        raise HTTPException(status_code=500, detail="invalid_image_kind")
+
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail=f"empty_{kind}_file")
 
-    max_size = 8 * 1024 * 1024
+    max_size = 4 * 1024 * 1024
     if len(data) > max_size:
         raise HTTPException(status_code=413, detail=f"{kind}_too_large")
 
     from app.announcement_sanitize import sniff_image
 
     sniffed = sniff_image(data)
-    if sniffed is None:
+    if sniffed is None or sniffed[1] != "image/webp":
         raise HTTPException(
             status_code=400,
-            detail=f"unsupported_{kind}_type",
+            detail=f"{kind}_webp_required",
         )
-    extension, mime_type = sniffed
-
-    allowed = {
-        ("card_thumbnail_path", "card_thumbnail_mime_type"),
-        ("illustration_thumbnail_path", "illustration_thumbnail_mime_type"),
-    }
-    if (path_column, mime_column) not in allowed:
-        raise HTTPException(status_code=500, detail="invalid_image_column")
 
     select_sql = """
         SELECT id, card_set_name, card_name
-        FROM cards
-        WHERE id = %(card_id)s
+          FROM cards
+         WHERE id = %(card_id)s
     """
-    write_grid = path_column == "card_thumbnail_path"
-    if write_grid:
-        update_sql = f"""
+    if kind == "grid":
+        update_sql = """
             UPDATE cards
-               SET {path_column} = %(stored_path)s,
-                   {mime_column} = %(mime_type)s,
-                   card_grid_path = %(grid_path)s,
+               SET card_grid_path = %(stored_path)s,
                    updated_at = NOW()
              WHERE id = %(card_id)s
         """
     else:
-        update_sql = f"""
+        update_sql = """
             UPDATE cards
-               SET {path_column} = %(stored_path)s,
-                   {mime_column} = %(mime_type)s,
+               SET illustration_webp_path = %(stored_path)s,
                    updated_at = NOW()
              WHERE id = %(card_id)s
         """
@@ -1053,58 +1246,48 @@ async def _store_card_image_file(
                 set_dir = base_dir / set_slug
                 set_dir.mkdir(parents=True, exist_ok=True)
 
-                file_name = (
-                    f"{card_slug}_{id_slug}_{file_suffix}{extension}"
-                )
+                if kind == "grid":
+                    file_name = grid_filename(card_slug, id_slug)
+                    relative_path = relative_grid_path(
+                        set_slug, card_slug, id_slug
+                    )
+                    glob_pat = f"{card_slug}_{id_slug}_grid*"
+                else:
+                    file_name = art_webp_filename(card_slug, id_slug)
+                    relative_path = relative_art_webp_path(
+                        set_slug, card_slug, id_slug
+                    )
+                    glob_pat = f"{card_slug}_{id_slug}_art*"
+
                 file_path = set_dir / file_name
                 file_path.write_bytes(data)
 
-                for old in set_dir.glob(
-                    f"{card_slug}_{id_slug}_{file_suffix}_*"
-                ):
+                for old in set_dir.glob(glob_pat):
+                    if old.resolve() == file_path.resolve():
+                        continue
                     try:
                         old.unlink()
                     except OSError:
                         pass
 
-                relative_path = f"thumbnails/{set_slug}/{file_name}"
-                grid_rel: str | None = None
-                if write_grid:
-                    grid_name = grid_filename(card_slug, id_slug)
-                    grid_file = set_dir / grid_name
-                    try:
-                        write_card_grid_webp(data, grid_file)
-                    except Exception as e:
-                        logger.warning(
-                            "grid webp failed for card %s: %s",
-                            card_id,
-                            e,
-                        )
-                        raise HTTPException(
-                            status_code=500,
-                            detail="grid_write_failed",
-                        ) from e
-                    for old in set_dir.glob(
-                        f"{card_slug}_{id_slug}_grid_*"
-                    ):
+                # Drop leftover full-face / illustration PNG masters.
+                for pattern in (
+                    f"{card_slug}_{id_slug}_thumbnail.*",
+                    f"{card_slug}_{id_slug}_thumb_art.*",
+                ):
+                    for old in set_dir.glob(pattern):
                         try:
                             old.unlink()
                         except OSError:
                             pass
-                    grid_rel = relative_grid_path(
-                        set_slug,
-                        card_slug,
-                        id_slug,
-                    )
 
-                params: dict = {
-                    "stored_path": relative_path,
-                    "mime_type": mime_type,
-                    "card_id": card_id,
-                }
-                if write_grid:
-                    params["grid_path"] = grid_rel
-                cur.execute(update_sql, params)
+                cur.execute(
+                    update_sql,
+                    {
+                        "stored_path": relative_path,
+                        "card_id": card_id,
+                    },
+                )
                 cur.execute(
                     """
                     SELECT EXTRACT(EPOCH FROM updated_at)::bigint

@@ -11,10 +11,10 @@ import {
   apiFetch,
 } from "@/lib/api/client"
 
-export type DeckSummary = {
+/** Archive list preview — description omitted on list endpoints. */
+export type DeckListTile = {
   id: number
   name: string | null
-  description: string | null
   is_public: boolean
   author_name: string
   cover_image_path: string | null
@@ -23,16 +23,23 @@ export type DeckSummary = {
   view_count?: number
   tags?: string[]
   liked_by_me?: boolean
+  /** Pilot illustration WebP wash. */
   card_art_path?: string | null
   card_art_version?: number | null
   /** Pilot invoke-cost pips (deck colour identity). */
   identity_cost?: string[]
   /** Null = standard price, 0 = free, else custom cents. */
   print_price_cents?: number | null
+  /** Present on detail / mutate responses; absent on list tiles. */
+  description?: string | null
+}
+
+export type DeckSummary = DeckListTile & {
+  description?: string | null
 }
 
 export type DeckListPage = {
-  items: DeckSummary[]
+  items: DeckListTile[]
   total: number
   limit: number
   offset: number
@@ -142,11 +149,11 @@ export type DeckUpdatePayload = {
   is_public?: boolean
 }
 
-export async function fetchMyDecks(token: string): Promise<DeckSummary[]> {
+export async function fetchMyDecks(token: string): Promise<DeckListTile[]> {
   const response = await apiFetch(`${apiBaseUrl()}/decks/me`, {
     headers: authHeaders(token),
   })
-  return readJsonOrThrow<DeckSummary[]>(response, "decks_fetch_failed")
+  return readJsonOrThrow<DeckListTile[]>(response, "decks_fetch_failed")
 }
 
 /** Public deck catalogue — no auth required (send token for liked_by_me). */
@@ -328,6 +335,22 @@ export async function fetchDeckDetail(
 
   const response = await apiFetch(url, { headers: authHeaders(token) })
   return readJsonOrThrow<DeckDetail>(response, "deck_fetch_failed")
+}
+
+/** Board tiles for a deck (parallel with fetchDeckDetail on open). */
+export async function fetchDeckCards(
+  deckId: number,
+  token?: string | null,
+  room?: string | null
+): Promise<DeckCardEntry[]> {
+  const url = new URL(`${apiBaseUrl()}/decks/${deckId}/cards`)
+  if (room) url.searchParams.set("room", room)
+
+  const response = await apiFetch(url, { headers: authHeaders(token) })
+  return readJsonOrThrow<DeckCardEntry[]>(
+    response,
+    "deck_cards_fetch_failed"
+  )
 }
 
 export async function updateDeck(
@@ -526,41 +549,46 @@ export function cardArtUrl(
 }
 
 type CardFaceSource = {
-  card_thumbnail_path?: string | null
   card_art_path?: string | null
   card_grid_path?: string | null
   card_art_version?: number | null
 }
 
-/** Full-card face for detail swap / high-res — prefers thumbnail. */
+/**
+ * Illustration-only WebP URL (deck wash / overlays).
+ * Do not use for print faces.
+ */
+export function cardIllustrationUrl(
+  card: CardFaceSource | null | undefined
+): string | null {
+  if (!card) return null
+  return cardArtUrl(card.card_art_path, card.card_art_version)
+}
+
+/**
+ * Framed card face WebP for detail / print / play.
+ * Do not fall back to illustration-only art — that has no card bits.
+ */
 export function cardFaceUrl(
   card: CardFaceSource | null | undefined
 ): string | null {
   if (!card) return null
-  return cardArtUrl(
-    card.card_thumbnail_path ?? card.card_art_path,
-    card.card_art_version
-  )
+  return cardArtUrl(card.card_grid_path ?? null, card.card_art_version)
 }
 
 /**
  * Storage path for board tiles, zoom peeks, and playtester art.
- * Prefers grid WebP, then thumbnail, then illustration.
+ * Framed grid WebP only.
  */
 export function cardBoardArtPath(
   card: CardFaceSource | null | undefined
 ): string | null {
   if (!card) return null
-  return (
-    card.card_grid_path
-    ?? card.card_thumbnail_path
-    ?? card.card_art_path
-    ?? null
-  )
+  return card.card_grid_path ?? null
 }
 
 /**
- * Grid WebP (or fallback) URL for tiles / enlarge / play.
+ * Framed face WebP URL for tiles / enlarge / play.
  */
 export function cardGridUrl(
   card: CardFaceSource | null | undefined

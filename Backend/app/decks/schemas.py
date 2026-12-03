@@ -7,10 +7,15 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.cards.schemas import CardSummary
 
 
-class DeckSummary(BaseModel):
+class DeckListTile(BaseModel):
+    """
+    Archive list preview — no markdown description on the wire.
+
+    Description loads with GET /decks/{id} (meta) or owner edit refetch.
+    """
+
     id: int
     name: str | None
-    description: str | None
     is_public: bool
     author_name: str
     cover_image_path: str | None
@@ -19,7 +24,7 @@ class DeckSummary(BaseModel):
     view_count: int = 0
     tags: list[str] = Field(default_factory=list)
     liked_by_me: bool = False
-    # Pilot illustration on the deck tile (no frame or costs).
+    # Pilot illustration WebP on the deck tile (no frame or costs).
     card_art_path: str | None = None
     card_art_version: int | None = None
     # Pilot invoke cost pips (deck-building identity).
@@ -28,8 +33,12 @@ class DeckSummary(BaseModel):
     print_price_cents: int | None = None
 
 
+class DeckSummary(DeckListTile):
+    description: str | None = None
+
+
 class DeckListPage(BaseModel):
-    items: list[DeckSummary]
+    items: list[DeckListTile]
     total: int
     limit: int
     offset: int
@@ -125,8 +134,13 @@ class DeckCardEntry(BaseModel):
 
 
 class DeckDetail(DeckSummary):
-    categories: list[DeckCategoryOut]
-    cards: list[DeckCardEntry]
+    """
+    Deck meta + categories. ``cards`` is always empty on GET /decks/{id};
+    clients load board tiles from GET /decks/{id}/cards.
+    """
+
+    categories: list[DeckCategoryOut] = Field(default_factory=list)
+    cards: list[DeckCardEntry] = Field(default_factory=list)
 
 
 class AddCardRequest(BaseModel):

@@ -11,8 +11,7 @@ export type DeckPrintoutSlot = {
   card_id: number
   card_name: string
   card_art_path: string | null
-  card_thumbnail_path?: string | null
-  /** Small WebP grid face — preferred for print embeds. */
+  /** Framed face WebP for print embeds. */
   card_grid_path?: string | null
   card_art_version?: number | null
   section: "pilot" | "objective" | "deck"
@@ -141,7 +140,6 @@ function expandQuantity(
         card_id: entry.card.id,
         card_name: entry.card.card_name,
         card_art_path: entry.card.card_art_path,
-        card_thumbnail_path: entry.card.card_thumbnail_path,
         card_grid_path: entry.card.card_grid_path,
         card_art_version: entry.card.card_art_version,
         section,
@@ -161,7 +159,6 @@ export function collectDeckPrintoutSlots(deck: DeckDetail): DeckPrintoutSlot[] {
       card_id: pilot.card.id,
       card_name: pilot.card.card_name,
       card_art_path: pilot.card.card_art_path,
-      card_thumbnail_path: pilot.card.card_thumbnail_path,
       card_grid_path: pilot.card.card_grid_path,
       card_art_version: pilot.card.card_art_version,
       section: "pilot",

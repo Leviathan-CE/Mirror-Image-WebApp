@@ -175,3 +175,25 @@ def test_library_art_is_signed(client: TestClient, require_db: None) -> None:
         assert path.startswith("media/")
         assert "sig=" in path
         assert "thumbnails/" not in path
+
+
+def test_library_tiles_are_slim(
+    client: TestClient, require_db: None
+) -> None:
+    """Grid browse returns tile keys only — not full catalogue text."""
+    response = client.get("/cards/library/tiles?limit=10&offset=0")
+    assert response.status_code == 200
+    body = response.json()
+    assert "items" in body
+    assert "total" in body
+    if not body["items"]:
+        pytest.skip("no published cards in database")
+
+    tile = body["items"][0]
+    assert "id" in tile
+    assert "card_name" in tile
+    assert "description" not in tile
+    assert "keywords" not in tile
+    assert "card_set_name" not in tile
+    for key in ("card_grid_path", "published", "card_art_version"):
+        assert key in tile

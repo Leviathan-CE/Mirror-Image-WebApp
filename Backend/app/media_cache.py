@@ -22,8 +22,8 @@ def card_publish_status_for_media_key(key: str) -> str | None:
     """
     Publish status for card art matching this media key, or None if not card art.
 
-    Keys are storage_key form (no ``thumbnails/`` prefix). Matches full face,
-    illustration, or grid path columns.
+    Keys are storage_key form (no ``thumbnails/`` prefix). Matches grid face
+    or illustration WebP path columns.
     """
     if not key:
         return None
@@ -40,8 +40,7 @@ def card_publish_status_for_media_key(key: str) -> str | None:
                       FROM cards c
                       LEFT JOIN publish_cards pc
                         ON pc.card_id = c.id
-                     WHERE c.card_thumbnail_path IN (%(full)s, %(key)s)
-                        OR c.illustration_thumbnail_path
+                     WHERE c.illustration_webp_path
                            IN (%(full)s, %(key)s)
                         OR c.card_grid_path IN (%(full)s, %(key)s)
                      LIMIT 1

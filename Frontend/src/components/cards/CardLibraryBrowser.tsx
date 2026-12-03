@@ -33,7 +33,14 @@ import { GlitchFx } from "@/components/effects/GlitchFx"
 import { Button } from "@/components/ui/button"
 import { EditBox } from "@/components/ui/EditBox"
 import { ApiError } from "@/lib/api/client"
-import { fetchCardFacets, fetchCardLibrary, type CardLibraryFacets, type CardLibraryItem } from "@/lib/api/cards"
+import {
+  fetchCardFacets,
+  fetchCardLibraryTiles,
+  fetchCatalogueCard,
+  type CardLibraryFacets,
+  type CardLibraryItem,
+  type CardLibraryTile,
+} from "@/lib/api/cards"
 import { cardGridUrl } from "@/lib/api/decks"
 import { cn } from "@/lib/utils"
 import {
@@ -96,9 +103,11 @@ export function CardLibraryBrowser({
   const previewCardMinPx = prefs.library_preview_px
   const suppressClickRef = useRef(false)
   const [facets, setFacets] = useState<CardLibraryFacets>(EMPTY_FACETS)
-  const [items, setItems] = useState<CardLibraryItem[]>([])
+  const [items, setItems] = useState<CardLibraryTile[]>([])
   const [total, setTotal] = useState(0)
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+    "loading"
+  )
   const [errorText, setErrorText] = useState("")
 
   const [nameQuery, setNameQuery] = useState("")
@@ -115,14 +124,21 @@ export function CardLibraryBrowser({
   const [selected, setSelected] = useState<CardLibraryItem | null>(null)
   const [selectedChange, setSelectedChange] =
     useState<CardDetailChange | null>(null)
-  const itemsRef = useRef<CardLibraryItem[]>([])
+  const itemsRef = useRef<CardLibraryTile[]>([])
   itemsRef.current = items
+  const catalogueCacheRef = useRef<Map<number, CardLibraryItem>>(
+    new Map()
+  )
+  const facetsLoadedRef = useRef(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
   /** Compact deck panel: keep advanced filters collapsed so the grid stays large. */
   const [filtersOpen, setFiltersOpen] = useState(false)
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedName(nameQuery.trim()), 200)
+    const timer = window.setTimeout(
+      () => setDebouncedName(nameQuery.trim()),
+      200
+    )
     return () => window.clearTimeout(timer)
   }, [nameQuery])
 
@@ -133,20 +149,6 @@ export function CardLibraryBrowser({
     )
     return () => window.clearTimeout(timer)
   }, [descriptionQuery])
-
-  useEffect(() => {
-    let cancelled = false
-    fetchCardFacets(token)
-      .then((data) => {
-        if (!cancelled) setFacets(data)
-      })
-      .catch(() => {
-        /* keep EMPTY_FACETS fallback */
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [token])
 
   useEffect(() => {
     setOffset(0)
@@ -184,33 +186,55 @@ export function CardLibraryBrowser({
   ])
 
   useEffect(() => {
+    facetsLoadedRef.current = false
+  }, [token])
+
+  useEffect(() => {
     let cancelled = false
     setStatus("loading")
     setErrorText("")
 
     const min =
-      invokeMin.trim() === "" ? null : Number.parseInt(invokeMin, 10)
+      invokeMin.trim() === ""
+        ? null
+        : Number.parseInt(invokeMin, 10)
     const max =
-      invokeMax.trim() === "" ? null : Number.parseInt(invokeMax, 10)
+      invokeMax.trim() === ""
+        ? null
+        : Number.parseInt(invokeMax, 10)
 
-    void fetchCardLibrary(
-      {
-        q: debouncedName || undefined,
-        description: debouncedDescription || undefined,
-        colors,
-        invokeCostMin: Number.isFinite(min) ? min : null,
-        invokeCostMax: Number.isFinite(max) ? max : null,
-        superType: superType || undefined,
-        subType: subType || undefined,
-        printings,
-        sort: sortMode,
-        limit: pageSize,
-        offset,
-      },
-      token
-    )
-      .then((result) => {
+    const tileQuery = {
+      q: debouncedName || undefined,
+      description: debouncedDescription || undefined,
+      colors,
+      invokeCostMin: Number.isFinite(min) ? min : null,
+      invokeCostMax: Number.isFinite(max) ? max : null,
+      superType: superType || undefined,
+      subType: subType || undefined,
+      printings,
+      sort: sortMode,
+      limit: pageSize,
+      offset,
+    }
+
+    const loadFacets = facetsLoadedRef.current
+      ? Promise.resolve(null)
+      : fetchCardFacets(token)
+          .then((data) => {
+            if (cancelled) return null
+            setFacets(data)
+            facetsLoadedRef.current = true
+            return data
+          })
+          .catch(() => null)
+
+    void Promise.all([
+      loadFacets,
+      fetchCardLibraryTiles(tileQuery, token),
+    ])
+      .then(([, result]) => {
         if (cancelled) return
+        if (result == null) return
         setItems(result.items)
         setTotal(result.total)
         setStatus("ready")
@@ -245,6 +269,20 @@ export function CardLibraryBrowser({
     pageSize,
   ])
 
+  async function resolveCatalogueCard(
+    cardId: number
+  ): Promise<CardLibraryItem | null> {
+    const cached = catalogueCacheRef.current.get(cardId)
+    if (cached != null) return cached
+    try {
+      const full = await fetchCatalogueCard(cardId, token)
+      catalogueCacheRef.current.set(cardId, full)
+      return full
+    } catch {
+      return null
+    }
+  }
+
   function toggleColor(color: string) {
     setColors((prev) =>
       prev.includes(color) ? prev.filter((c) => c !== color) : [...prev, color]
@@ -275,7 +313,7 @@ export function CardLibraryBrowser({
 
   function onLibraryDragStart(
     event: ReactDragEvent<HTMLButtonElement>,
-    card: CardLibraryItem
+    card: CardLibraryTile
   ) {
     if (!draggable) {
       event.preventDefault()
@@ -293,11 +331,14 @@ export function CardLibraryBrowser({
     event.dataTransfer.effectAllowed = "copy"
   }
 
-  function openCardDetail(card: CardLibraryItem) {
+  function openCardDetail(card: CardLibraryTile) {
     const change = changeForCard(card.id)
     markCardsSeen([card.id])
     setSelectedChange(change)
-    setSelected(card)
+    void resolveCatalogueCard(card.id).then((full) => {
+      if (full == null) return
+      setSelected(full)
+    })
   }
 
   const closeCardDetail = useCallback(() => {
@@ -305,10 +346,13 @@ export function CardLibraryBrowser({
     setSelectedChange(null)
   }, [])
 
-  function onCardButtonClick(card: CardLibraryItem) {
+  function onCardButtonClick(card: CardLibraryTile) {
     if (suppressClickRef.current) return
     if (onCardActivate) {
-      void onCardActivate(card)
+      void resolveCatalogueCard(card.id).then((full) => {
+        if (full == null) return
+        void onCardActivate(full)
+      })
       return
     }
     openCardDetail(card)
