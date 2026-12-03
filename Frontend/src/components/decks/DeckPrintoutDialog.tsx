@@ -43,6 +43,8 @@ export type DeckPrintoutDialogProps = {
   /** False for L1 / unpaid — duplex is a Level 2+ perk. */
   duplexEntitled?: boolean
   busy: boolean
+  /** Live card-stamp progress while the PDF builds. */
+  progress?: { done: number; total: number } | null
   onCancel: () => void
   onGenerate: (options: DeckPrintoutDialogOptions) => void
 }
@@ -128,6 +130,7 @@ export function DeckPrintoutDialog({
   cardBackOptions,
   duplexEntitled = true,
   busy,
+  progress = null,
   onCancel,
   onGenerate,
 }: DeckPrintoutDialogProps) {
@@ -345,6 +348,57 @@ export function DeckPrintoutDialog({
             </label>
           </div>
         </div>
+
+        {busy ? (
+          <div className="mt-5">
+            <div
+              className={
+                "mb-1 flex justify-between font-mono "
+                + "text-xs text-cyan-200/80"
+              }
+            >
+              <span>Building PDF…</span>
+              <span>
+                {progress && progress.total > 0
+                  ? `${progress.done} / ${progress.total}`
+                  : "…"}
+              </span>
+            </div>
+            <div
+              className="h-1 overflow-hidden bg-cyan-950"
+              role="progressbar"
+              aria-label="Printout build progress"
+              aria-valuemin={0}
+              aria-valuemax={
+                progress && progress.total > 0
+                  ? progress.total
+                  : 100
+              }
+              aria-valuenow={
+                progress && progress.total > 0
+                  ? progress.done
+                  : 0
+              }
+            >
+              <div
+                className={
+                  "h-full bg-cyan-400 "
+                  + "transition-[width] duration-150"
+                }
+                style={{
+                  width:
+                    progress && progress.total > 0
+                      ? `${Math.min(
+                          100,
+                          (progress.done / progress.total)
+                            * 100
+                        )}%`
+                      : "0%",
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
 
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Button

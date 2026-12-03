@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 
 import jwt
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from psycopg2 import OperationalError
 from psycopg2.errors import UndefinedTable
 
@@ -24,9 +26,18 @@ from app.security import (
 )
 from app.sessions import hash_session, insert_session
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"rest"
-JPEG = b"\xff\xd8\xff" + b"rest"
-WEBP = b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"rest"
+
+def _tiny_image(fmt: str) -> bytes:
+    """Real decodeable bytes — sniff + grid WebP both need this."""
+    image = Image.new("RGB", (2, 2), (20, 40, 80))
+    buffer = BytesIO()
+    image.save(buffer, format=fmt)
+    return buffer.getvalue()
+
+
+PNG = _tiny_image("PNG")
+JPEG = _tiny_image("JPEG")
+WEBP = _tiny_image("WEBP")
 
 
 def _user(role: str = "user", *, verified: bool = True) -> dict:

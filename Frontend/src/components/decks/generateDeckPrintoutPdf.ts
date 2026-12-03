@@ -27,6 +27,20 @@ export type DeckPrintoutPdfResult = {
   fileName: string
 }
 
+export type DeckPrintoutProgressHandler = (
+  done: number,
+  total: number
+) => void
+
+function reportProgress(
+  onProgress: DeckPrintoutProgressHandler | undefined,
+  done: number,
+  total: number
+) {
+  if (!onProgress) return
+  onProgress(done, total)
+}
+
 function slotPosition(
   layout: PrintoutGridLayout,
   indexOnPage: number
@@ -89,6 +103,19 @@ async function loadImageDataUrl(url: string): Promise<string | null> {
   }
 }
 
+/** Fetch once per URL; reuse for duplicate print slots. */
+async function loadImageDataUrlCached(
+  url: string,
+  cache: Map<string, string | null>
+): Promise<string | null> {
+  if (cache.has(url)) {
+    return cache.get(url) ?? null
+  }
+  const dataUrl = await loadImageDataUrl(url)
+  cache.set(url, dataUrl)
+  return dataUrl
+}
+
 export async function generateDeckPrintoutPdf(opts: {
   deckName: string
   slots: DeckPrintoutSlot[]
@@ -100,6 +127,8 @@ export async function generateDeckPrintoutPdf(opts: {
   includeBacks?: boolean
   marginMm?: number
   fileName?: string
+  /** Face (and duplex back) slots completed vs planned. */
+  onProgress?: DeckPrintoutProgressHandler
 }): Promise<DeckPrintoutPdfResult> {
   const { deckName, slots, cardBackUrl } = opts
   const includeBacks = opts.includeBacks ?? Boolean(cardBackUrl)
@@ -114,69 +143,115 @@ export async function generateDeckPrintoutPdf(opts: {
   })
 
   if (slots.length === 0) {
+    reportProgress(opts.onProgress, 0, 0)
     doc.save(fileName)
     return { missingArt: 0, fileName }
   }
 
+  const totalSteps = includeBacks
+    ? slots.length * 2
+    : slots.length
+  let doneSteps = 0
+  reportProgress(opts.onProgress, doneSteps, totalSteps)
+
+  // Same art URL (e.g. 3-ofs) shares one fetch; cleared before return.
+  const imageCache = new Map<string, string | null>()
   const backDataUrl =
-    includeBacks && cardBackUrl ? await loadImageDataUrl(cardBackUrl) : null
+    includeBacks && cardBackUrl
+      ? await loadImageDataUrlCached(cardBackUrl, imageCache)
+      : null
   let missingArt = 0
 
-  for (let pageStart = 0; pageStart < slots.length; pageStart += PRINTOUT_PER_PAGE) {
-    if (pageStart > 0) doc.addPage()
+  try {
+    for (
+      let pageStart = 0;
+      pageStart < slots.length;
+      pageStart += PRINTOUT_PER_PAGE
+    ) {
+      if (pageStart > 0) doc.addPage()
 
-    const pageSlots = slots.slice(pageStart, pageStart + PRINTOUT_PER_PAGE)
+      const pageSlots = slots.slice(
+        pageStart,
+        pageStart + PRINTOUT_PER_PAGE
+      )
 
-    for (let i = 0; i < pageSlots.length; i++) {
-      const slot = pageSlots[i]!
-      const { x, y } = slotPosition(layout, i)
-      const artUrl = cardFaceUrl(slot)
-      let drawn = false
+      for (let i = 0; i < pageSlots.length; i++) {
+        const slot = pageSlots[i]!
+        const { x, y } = slotPosition(layout, i)
+        const artUrl = cardFaceUrl(slot)
+        let drawn = false
 
-      if (artUrl) {
-        const dataUrl = await loadImageDataUrl(artUrl)
-        if (dataUrl) {
+        if (artUrl) {
+          const dataUrl = await loadImageDataUrlCached(
+            artUrl,
+            imageCache
+          )
+          if (dataUrl) {
+            doc.addImage(
+              dataUrl,
+              imageFormat(dataUrl),
+              x,
+              y,
+              layout.cardW,
+              layout.cardH
+            )
+            drawn = true
+          }
+        }
+
+        if (!drawn) {
+          missingArt += 1
+          drawPlaceholder(
+            doc,
+            x,
+            y,
+            layout.cardW,
+            layout.cardH,
+            slot.card_name
+          )
+        }
+
+        drawCardBorder(doc, x, y, layout.cardW, layout.cardH)
+        doneSteps += 1
+        reportProgress(opts.onProgress, doneSteps, totalSteps)
+      }
+
+      if (!includeBacks) continue
+
+      doc.addPage()
+      for (let i = 0; i < pageSlots.length; i++) {
+        const { x, y } = slotPosition(
+          layout,
+          duplexBackIndex(i, PRINTOUT_COLS)
+        )
+        if (backDataUrl) {
           doc.addImage(
-            dataUrl,
-            imageFormat(dataUrl),
+            backDataUrl,
+            imageFormat(backDataUrl),
             x,
             y,
             layout.cardW,
             layout.cardH
           )
-          drawn = true
+        } else {
+          drawPlaceholder(
+            doc,
+            x,
+            y,
+            layout.cardW,
+            layout.cardH,
+            "Card back"
+          )
         }
+        drawCardBorder(doc, x, y, layout.cardW, layout.cardH)
+        doneSteps += 1
+        reportProgress(opts.onProgress, doneSteps, totalSteps)
       }
-
-      if (!drawn) {
-        missingArt += 1
-        drawPlaceholder(doc, x, y, layout.cardW, layout.cardH, slot.card_name)
-      }
-
-      drawCardBorder(doc, x, y, layout.cardW, layout.cardH)
     }
 
-    if (!includeBacks) continue
-
-    doc.addPage()
-    for (let i = 0; i < pageSlots.length; i++) {
-      const { x, y } = slotPosition(layout, duplexBackIndex(i, PRINTOUT_COLS))
-      if (backDataUrl) {
-        doc.addImage(
-          backDataUrl,
-          imageFormat(backDataUrl),
-          x,
-          y,
-          layout.cardW,
-          layout.cardH
-        )
-      } else {
-        drawPlaceholder(doc, x, y, layout.cardW, layout.cardH, "Card back")
-      }
-      drawCardBorder(doc, x, y, layout.cardW, layout.cardH)
-    }
+    doc.save(fileName)
+    return { missingArt, fileName }
+  } finally {
+    imageCache.clear()
   }
-
-  doc.save(fileName)
-  return { missingArt, fileName }
 }

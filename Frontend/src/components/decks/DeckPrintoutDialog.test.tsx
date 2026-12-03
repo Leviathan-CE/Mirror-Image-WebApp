@@ -59,6 +59,28 @@ describe("DeckPrintoutDialog", () => {
     })
   })
 
+  it("shows a progress bar while the PDF is building", () => {
+    render(
+      <DeckPrintoutDialog
+        open
+        slots={slots}
+        deckName="Core Set"
+        cardBackOptions={[FREE_CARD_BACK_OPTION]}
+        busy
+        progress={{ done: 3, total: 10 }}
+        onCancel={vi.fn()}
+        onGenerate={vi.fn()}
+      />
+    )
+
+    expect(
+      screen.getByRole("progressbar", {
+        name: /printout build progress/i,
+      })
+    ).toHaveAttribute("aria-valuenow", "3")
+    expect(screen.getByText("3 / 10")).toBeInTheDocument()
+  })
+
   it("lets staff pick between free and original backs", async () => {
     const user = userEvent.setup()
     const onGenerate = vi.fn()
