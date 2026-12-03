@@ -473,38 +473,38 @@ export function CardLibraryBrowser({
   const colorCostFilters = (
     <div className="grid w-fit grid-cols-6 gap-2">
       {facets.colors.map((color) => {
-          const on = colors.includes(color)
-          const icon = costTokenToIcon(color)
-          return (
-            <Button
-              key={color}
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-pressed={on}
-              aria-label={`Filter ${color}`}
-              title={color}
-              className={cn(
-                "size-9 overflow-visible rounded-none border",
-                on
-                  ? "border-cyan-400 bg-cyan-700 hover:bg-cyan-800"
-                  : "border-cyan-500/40 bg-black/70 hover:border-cyan-400/70 hover:bg-cyan-500/10"
-              )}
-              onClick={() => toggleColor(color)}
-            >
-              {icon ? (
-                <GameIcon
-                  name={icon}
-                  className="!h-5 !w-5 shrink-0 object-contain"
-                />
-              ) : (
-                <span className="font-buahs93 text-[10px] text-cyan-100">
-                  {color}
-                </span>
-              )}
-            </Button>
-          )
-        })}
+        const on = colors.includes(color)
+        const icon = costTokenToIcon(color)
+        return (
+          <Button
+            key={color}
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-pressed={on}
+            aria-label={`Filter ${color}`}
+            title={color}
+            className={cn(
+              "size-9 overflow-visible rounded-none border",
+              on
+                ? "border-cyan-400 bg-cyan-700 hover:bg-cyan-800"
+                : "border-cyan-500/40 bg-black/70 hover:border-cyan-400/70 hover:bg-cyan-500/10"
+            )}
+            onClick={() => toggleColor(color)}
+          >
+            {icon ? (
+              <GameIcon
+                name={icon}
+                className="!h-5 !w-5 shrink-0 object-contain"
+              />
+            ) : (
+              <span className="font-buahs93 text-[10px] text-cyan-100">
+                {color}
+              </span>
+            )}
+          </Button>
+        )
+      })}
     </div>
   )
 
@@ -738,90 +738,90 @@ export function CardLibraryBrowser({
         {filtersOpen ? (
           <div className="mt-2 space-y-3 border border-cyan-500/20 border-t-0 bg-black/40 p-3">
             <div className="grid gap-3">
-            <label className="block">
-              <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
-                DESCRIPTION
-              </span>
-              <EditBox
-                value={descriptionQuery}
-                onChange={(e) => setDescriptionQuery(e.target.value)}
-                placeholder="Rules text…"
-                size="sm"
-                autoComplete="off"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
-                INVOKE MIN
-              </span>
-              <EditBox
-                value={invokeMin}
-                onChange={(e) =>
-                  setInvokeMin(e.target.value.replace(/\D/g, ""))
-                }
-                placeholder={`${facets.invoke_cost_min}`}
-                size="sm"
-                inputMode="numeric"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
-                INVOKE MAX
-              </span>
-              <EditBox
-                value={invokeMax}
-                onChange={(e) =>
-                  setInvokeMax(e.target.value.replace(/\D/g, ""))
-                }
-                placeholder={`${facets.invoke_cost_max}`}
-                size="sm"
-                inputMode="numeric"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
-                SUPER TYPE
-              </span>
-              <select
-                value={superType}
-                onChange={(e) => setSuperType(e.target.value)}
-                className={filterSelectClassName}
-              >
-                <option value="">Any</option>
-                {facets.super_types.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
-                SUB TYPE
-              </span>
-              <select
-                value={subType}
-                onChange={(e) => setSubType(e.target.value)}
-                className={filterSelectClassName}
-              >
-                <option value="">Any</option>
-                {facets.sub_types.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="block">
-              <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
-                PRINTING
-              </span>
-              <p className="mb-2 font-mono text-[10px] text-cyan-300/50">
-                Multi-select matches any selected finish.
-              </p>
-              {printingFilters}
+              <label className="block">
+                <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
+                  DESCRIPTION
+                </span>
+                <EditBox
+                  value={descriptionQuery}
+                  onChange={(e) => setDescriptionQuery(e.target.value)}
+                  placeholder="Rules text…"
+                  size="sm"
+                  autoComplete="off"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
+                  INVOKE MIN
+                </span>
+                <EditBox
+                  value={invokeMin}
+                  onChange={(e) =>
+                    setInvokeMin(e.target.value.replace(/\D/g, ""))
+                  }
+                  placeholder={`${facets.invoke_cost_min}`}
+                  size="sm"
+                  inputMode="numeric"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
+                  INVOKE MAX
+                </span>
+                <EditBox
+                  value={invokeMax}
+                  onChange={(e) =>
+                    setInvokeMax(e.target.value.replace(/\D/g, ""))
+                  }
+                  placeholder={`${facets.invoke_cost_max}`}
+                  size="sm"
+                  inputMode="numeric"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
+                  SUPER TYPE
+                </span>
+                <select
+                  value={superType}
+                  onChange={(e) => setSuperType(e.target.value)}
+                  className={filterSelectClassName}
+                >
+                  <option value="">Any</option>
+                  {facets.super_types.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
+                  SUB TYPE
+                </span>
+                <select
+                  value={subType}
+                  onChange={(e) => setSubType(e.target.value)}
+                  className={filterSelectClassName}
+                >
+                  <option value="">Any</option>
+                  {facets.sub_types.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="block">
+                <span className="mb-1 block font-buahs93 text-xs text-cyan-200/70">
+                  PRINTING
+                </span>
+                <p className="mb-2 font-mono text-[10px] text-cyan-300/50">
+                  Multi-select matches any selected finish.
+                </p>
+                {printingFilters}
+              </div>
             </div>
-          </div>
           </div>
         ) : null}
       </div>
@@ -869,9 +869,8 @@ export function CardLibraryBrowser({
                 aria-label={ariaLabel}
                 title={
                   onCardActivate
-                    ? `${card.card_name} — click to add · middle/right-click details${
-                        draggable ? " · drag to a section" : ""
-                      }`
+                    ? `${card.card_name} — click to add · middle/right-click details${draggable ? " · drag to a section" : ""
+                    }`
                     : `${card.card_name} — click or middle-click for details`
                 }
                 className={cn(
@@ -955,10 +954,16 @@ export function CardLibraryBrowser({
     </>
   )
 
-  // Deck side panel: grow with the grid. Advanced filters expand in-flow.
+  // Deck side panel: match STATS — capped height + styled scrollbar.
   if (compact) {
     return (
-      <div className={cn("flex min-h-0 flex-col", className)}>
+      <div
+        className={cn(
+          "mi-scrollbar flex max-h-[calc(100vh-8rem)]",
+          "min-h-0 flex-col overflow-y-auto pr-1",
+          className
+        )}
+      >
         {header}
         {filters}
         {paginationBar("top")}
