@@ -122,10 +122,8 @@ export function DeckPage() {
   const [browseOpen, setBrowseOpen] = useState(true)
   const [tagDraft, setTagDraft] = useState("")
   const [printoutBusy, setPrintoutBusy] = useState(false)
-  const [printoutProgress, setPrintoutProgress] = useState<{
-    done: number
-    total: number
-  } | null>(null)
+  const [printoutProgress, setPrintoutProgress] =
+    useState<DeckPrintoutProgress | null>(null)
   const [printDialogOpen, setPrintDialogOpen] = useState(false)
   const [printPayOpen, setPrintPayOpen] = useState(false)
   const browseResizeRef = useRef<{
@@ -230,7 +228,7 @@ export function DeckPage() {
       return
     }
     setPrintoutBusy(true)
-    setPrintoutProgress({ done: 0, total: 0 })
+    setPrintoutProgress({ done: 0, total: 0, phase: "faces" })
     setErrorText("")
     try {
       const { generateDeckPrintoutPdf } = await import(
@@ -243,8 +241,8 @@ export function DeckPage() {
         includeBacks,
         marginMm: options?.marginMm,
         fileName: options?.fileName,
-        onProgress: (done, total) => {
-          setPrintoutProgress({ done, total })
+        onProgress: (next) => {
+          setPrintoutProgress(next)
         },
       })
       setPrintDialogOpen(false)
