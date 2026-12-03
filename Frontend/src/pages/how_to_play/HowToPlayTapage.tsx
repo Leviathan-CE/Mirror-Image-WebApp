@@ -739,11 +739,11 @@ export function HowToPlayPage() {
                                     it has Blitz. It may move onto an empty objective or reinforce an
                                     objective you already control.
                                 </p>
-                                <p>
+                                {/* <p>
                                     <Term>PROGRAM [ Entity ]:</Term> A type of card that tends to be
                                     synergistic, stays in play once played, and has a variety of effects
                                     and abilities. They cannot attack.
-                                </p>
+                                </p> */}
                                 <p>
                                     <Term>TECHNOLOGY [ Entity ]:</Term> A type of card that tends to be a
                                     counter-play or support piece, stays in play once played, and has a

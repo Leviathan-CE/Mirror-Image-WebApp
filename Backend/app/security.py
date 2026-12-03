@@ -19,7 +19,7 @@ SESSION_COOKIE_NAME = "mi_session"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = int(os.environ.get("JWT_EXPIRE_HOURS", "168"))  # 7 days
 # Short-lived tokens for Unity / tooling clients (login body client="unity").
-UNITY_TOKEN_EXPIRE_MINUTES = int(os.environ.get("JWT_UNITY_EXPIRE_MINUTES", "10"))
+UNITY_TOKEN_EXPIRE_MINUTES = int(os.environ.get("JWT_UNITY_EXPIRE_MINUTES", "60"))
 
 
 DEV_SIGNING_SECRET = "dev-only-change-me-mirror-image"
