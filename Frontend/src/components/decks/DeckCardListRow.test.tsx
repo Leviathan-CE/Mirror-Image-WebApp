@@ -61,7 +61,10 @@ describe("DeckCardListRow", () => {
   it("shows a hover thumbnail with art when the pointer moves over the row", () => {
     render(
       <DeckCardListRow
-        card={card({ card_art_path: "art/wire.png", card_art_version: 2 })}
+        card={card({
+          card_grid_path: "media/set/wire_grid.webp",
+          card_art_version: 2,
+        })}
         classified={null}
       />
     )
@@ -72,6 +75,9 @@ describe("DeckCardListRow", () => {
     fireEvent.mouseMove(row, { clientX: 40, clientY: 80 })
     const thumb = document.querySelector(".deck-card-list__hover-art")
     expect(thumb).toBeInstanceOf(HTMLImageElement)
-    expect(thumb).toHaveAttribute("src", expect.stringContaining("art/wire.png"))
+    expect(thumb).toHaveAttribute(
+      "src",
+      expect.stringContaining("wire_grid.webp")
+    )
   })
 })
