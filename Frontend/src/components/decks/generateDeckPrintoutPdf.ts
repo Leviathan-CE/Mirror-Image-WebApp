@@ -3,6 +3,9 @@
  *
  * Optional duplex: each face sheet is followed by a mirrored back sheet
  * (pass `cardBackUrl` — free public back for users, or staff premium).
+ *
+ * Faces prefer grid WebP (~400px). All embeds are print-DPI JPEGs so
+ * jsPDF stays light; the UI yields between stamps so the bar can paint.
  */
 
 import { jsPDF } from "jspdf"
@@ -17,28 +20,52 @@ import {
   computePrintoutGridLayout,
   duplexBackIndex,
   resolvePrintoutFileName,
+  type DeckPrintoutPhase,
+  type DeckPrintoutProgress,
   type DeckPrintoutSlot,
   type PrintoutGridLayout,
 } from "@/components/decks/deckPrintout.logic"
-import { cardFaceUrl } from "@/lib/api/decks"
+import { cardGridUrl } from "@/lib/api/decks"
+
+/** Home-print density — ~400px at default card width. */
+export const PRINTOUT_DPI = 150
+const PRINT_JPEG_QUALITY = 0.82
 
 export type DeckPrintoutPdfResult = {
   missingArt: number
   fileName: string
 }
 
+export type { DeckPrintoutPhase, DeckPrintoutProgress }
+
 export type DeckPrintoutProgressHandler = (
-  done: number,
-  total: number
+  progress: DeckPrintoutProgress
 ) => void
 
 function reportProgress(
   onProgress: DeckPrintoutProgressHandler | undefined,
   done: number,
-  total: number
+  total: number,
+  phase: DeckPrintoutPhase
 ) {
   if (!onProgress) return
-  onProgress(done, total)
+  onProgress({ done, total, phase })
+}
+
+async function yieldToUi() {
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve())
+  })
+}
+
+export function printPixelSize(
+  cardWmm: number,
+  cardHmm: number,
+  dpi = PRINTOUT_DPI
+): { w: number; h: number } {
+  const w = Math.max(1, Math.round((cardWmm / 25.4) * dpi))
+  const h = Math.max(1, Math.round((cardHmm / 25.4) * dpi))
+  return { w, h }
 }
 
 function slotPosition(
@@ -83,10 +110,6 @@ function drawPlaceholder(
   doc.text(lines, x + 2, y + 6)
 }
 
-function imageFormat(dataUrl: string): "PNG" | "JPEG" {
-  return dataUrl.includes("image/png") ? "PNG" : "JPEG"
-}
-
 async function loadImageDataUrl(url: string): Promise<string | null> {
   try {
     const response = await fetch(url)
@@ -103,17 +126,55 @@ async function loadImageDataUrl(url: string): Promise<string | null> {
   }
 }
 
-/** Fetch once per URL; reuse for duplicate print slots. */
-async function loadImageDataUrlCached(
+function loadHtmlImage(dataUrl: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => resolve(image)
+    image.onerror = () => reject(new Error("image_decode_failed"))
+    image.src = dataUrl
+  })
+}
+
+/** Fit source into print pixels and re-encode as JPEG for jsPDF. */
+async function toPrintJpeg(
+  dataUrl: string,
+  widthPx: number,
+  heightPx: number,
+  quality = PRINT_JPEG_QUALITY
+): Promise<string | null> {
+  try {
+    const image = await loadHtmlImage(dataUrl)
+    const canvas = document.createElement("canvas")
+    canvas.width = widthPx
+    canvas.height = heightPx
+    const context = canvas.getContext("2d")
+    if (!context) return null
+    context.fillStyle = "#000000"
+    context.fillRect(0, 0, widthPx, heightPx)
+    context.drawImage(image, 0, 0, widthPx, heightPx)
+    return canvas.toDataURL("image/jpeg", quality)
+  } catch {
+    return null
+  }
+}
+
+async function loadPrintImageCached(
   url: string,
-  cache: Map<string, string | null>
+  cache: Map<string, string | null>,
+  widthPx: number,
+  heightPx: number
 ): Promise<string | null> {
   if (cache.has(url)) {
     return cache.get(url) ?? null
   }
-  const dataUrl = await loadImageDataUrl(url)
-  cache.set(url, dataUrl)
-  return dataUrl
+  const raw = await loadImageDataUrl(url)
+  if (!raw) {
+    cache.set(url, null)
+    return null
+  }
+  const jpeg = await toPrintJpeg(raw, widthPx, heightPx)
+  cache.set(url, jpeg)
+  return jpeg
 }
 
 export async function generateDeckPrintoutPdf(opts: {
@@ -127,7 +188,7 @@ export async function generateDeckPrintoutPdf(opts: {
   includeBacks?: boolean
   marginMm?: number
   fileName?: string
-  /** Face (and duplex back) slots completed vs planned. */
+  /** Face / back stamps + final save step. */
   onProgress?: DeckPrintoutProgressHandler
 }): Promise<DeckPrintoutPdfResult> {
   const { deckName, slots, cardBackUrl } = opts
@@ -141,24 +202,30 @@ export async function generateDeckPrintoutPdf(opts: {
     unit: "mm",
     format: [PRINTOUT_PAGE_W_MM, PRINTOUT_PAGE_H_MM],
   })
+  const printPx = printPixelSize(layout.cardW, layout.cardH)
 
   if (slots.length === 0) {
-    reportProgress(opts.onProgress, 0, 0)
+    reportProgress(opts.onProgress, 0, 0, "saving")
     doc.save(fileName)
     return { missingArt: 0, fileName }
   }
 
-  const totalSteps = includeBacks
+  const stampSteps = includeBacks
     ? slots.length * 2
     : slots.length
+  const totalSteps = stampSteps + 1
   let doneSteps = 0
-  reportProgress(opts.onProgress, doneSteps, totalSteps)
+  reportProgress(opts.onProgress, doneSteps, totalSteps, "faces")
 
-  // Same art URL (e.g. 3-ofs) shares one fetch; cleared before return.
   const imageCache = new Map<string, string | null>()
   const backDataUrl =
     includeBacks && cardBackUrl
-      ? await loadImageDataUrlCached(cardBackUrl, imageCache)
+      ? await loadPrintImageCached(
+          cardBackUrl,
+          imageCache,
+          printPx.w,
+          printPx.h
+        )
       : null
   let missingArt = 0
 
@@ -178,18 +245,20 @@ export async function generateDeckPrintoutPdf(opts: {
       for (let i = 0; i < pageSlots.length; i++) {
         const slot = pageSlots[i]!
         const { x, y } = slotPosition(layout, i)
-        const artUrl = cardFaceUrl(slot)
+        const artUrl = cardGridUrl(slot)
         let drawn = false
 
         if (artUrl) {
-          const dataUrl = await loadImageDataUrlCached(
+          const dataUrl = await loadPrintImageCached(
             artUrl,
-            imageCache
+            imageCache,
+            printPx.w,
+            printPx.h
           )
           if (dataUrl) {
             doc.addImage(
               dataUrl,
-              imageFormat(dataUrl),
+              "JPEG",
               x,
               y,
               layout.cardW,
@@ -213,7 +282,13 @@ export async function generateDeckPrintoutPdf(opts: {
 
         drawCardBorder(doc, x, y, layout.cardW, layout.cardH)
         doneSteps += 1
-        reportProgress(opts.onProgress, doneSteps, totalSteps)
+        reportProgress(
+          opts.onProgress,
+          doneSteps,
+          totalSteps,
+          "faces"
+        )
+        await yieldToUi()
       }
 
       if (!includeBacks) continue
@@ -227,7 +302,7 @@ export async function generateDeckPrintoutPdf(opts: {
         if (backDataUrl) {
           doc.addImage(
             backDataUrl,
-            imageFormat(backDataUrl),
+            "JPEG",
             x,
             y,
             layout.cardW,
@@ -245,11 +320,31 @@ export async function generateDeckPrintoutPdf(opts: {
         }
         drawCardBorder(doc, x, y, layout.cardW, layout.cardH)
         doneSteps += 1
-        reportProgress(opts.onProgress, doneSteps, totalSteps)
+        reportProgress(
+          opts.onProgress,
+          doneSteps,
+          totalSteps,
+          "backs"
+        )
+        await yieldToUi()
       }
     }
 
+    reportProgress(
+      opts.onProgress,
+      doneSteps,
+      totalSteps,
+      "saving"
+    )
+    await yieldToUi()
     doc.save(fileName)
+    doneSteps = totalSteps
+    reportProgress(
+      opts.onProgress,
+      doneSteps,
+      totalSteps,
+      "saving"
+    )
     return { missingArt, fileName }
   } finally {
     imageCache.clear()

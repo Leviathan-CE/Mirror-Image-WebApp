@@ -19,6 +19,7 @@ import {
   computePrintoutGridLayout,
   defaultPrintoutFileName,
   printoutPageCount,
+  type DeckPrintoutPhase,
   type DeckPrintoutSlot,
 } from "@/components/decks/deckPrintout.logic"
 import { Button } from "@/components/ui/button"
@@ -44,9 +45,19 @@ export type DeckPrintoutDialogProps = {
   duplexEntitled?: boolean
   busy: boolean
   /** Live card-stamp progress while the PDF builds. */
-  progress?: { done: number; total: number } | null
+  progress?: {
+    done: number
+    total: number
+    phase?: DeckPrintoutPhase
+  } | null
   onCancel: () => void
   onGenerate: (options: DeckPrintoutDialogOptions) => void
+}
+
+function printoutPhaseLabel(phase?: DeckPrintoutPhase): string {
+  if (phase === "backs") return "Adding card backs…"
+  if (phase === "saving") return "Saving PDF…"
+  return "Adding cards…"
 }
 
 function PrintoutSheetPreview({
@@ -357,7 +368,7 @@ export function DeckPrintoutDialog({
                 + "text-xs text-cyan-200/80"
               }
             >
-              <span>Building PDF…</span>
+              <span>{printoutPhaseLabel(progress?.phase)}</span>
               <span>
                 {progress && progress.total > 0
                   ? `${progress.done} / ${progress.total}`
@@ -415,7 +426,9 @@ export function DeckPrintoutDialog({
             className="font-buahs93 h-9 rounded-none bg-orange-600 px-4 text-sm text-white hover:bg-orange-800 disabled:opacity-60"
             onClick={submit}
           >
-            {busy ? "Building PDF…" : "Create PDF"}
+            {busy
+              ? printoutPhaseLabel(progress?.phase)
+              : "Create PDF"}
           </Button>
         </div>
       </div>

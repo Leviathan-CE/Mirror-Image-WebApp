@@ -19,7 +19,10 @@ import { GlitchFx } from "@/components/effects/GlitchFx"
 import { DeckBoard } from "@/components/decks/DeckBoard"
 import { DeckCardSearch } from "@/components/decks/DeckCardSearch"
 import { DeckDescription } from "@/components/decks/DeckDescription"
-import { collectDeckPrintoutSlots } from "@/components/decks/deckPrintout.logic"
+import {
+  collectDeckPrintoutSlots,
+  type DeckPrintoutProgress,
+} from "@/components/decks/deckPrintout.logic"
 import { DeckPrintoutDialog } from "@/components/decks/DeckPrintoutDialog"
 import { DeckPrintPayPanel } from "@/components/decks/DeckPrintPayPanel"
 import {
@@ -119,10 +122,8 @@ export function DeckPage() {
   const [browseOpen, setBrowseOpen] = useState(true)
   const [tagDraft, setTagDraft] = useState("")
   const [printoutBusy, setPrintoutBusy] = useState(false)
-  const [printoutProgress, setPrintoutProgress] = useState<{
-    done: number
-    total: number
-  } | null>(null)
+  const [printoutProgress, setPrintoutProgress] =
+    useState<DeckPrintoutProgress | null>(null)
   const [printDialogOpen, setPrintDialogOpen] = useState(false)
   const [printPayOpen, setPrintPayOpen] = useState(false)
   const browseResizeRef = useRef<{
@@ -227,7 +228,7 @@ export function DeckPage() {
       return
     }
     setPrintoutBusy(true)
-    setPrintoutProgress({ done: 0, total: 0 })
+    setPrintoutProgress({ done: 0, total: 0, phase: "faces" })
     setErrorText("")
     try {
       const { generateDeckPrintoutPdf } = await import(
@@ -240,8 +241,8 @@ export function DeckPage() {
         includeBacks,
         marginMm: options?.marginMm,
         fileName: options?.fileName,
-        onProgress: (done, total) => {
-          setPrintoutProgress({ done, total })
+        onProgress: (next) => {
+          setPrintoutProgress(next)
         },
       })
       setPrintDialogOpen(false)

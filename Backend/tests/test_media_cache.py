@@ -56,6 +56,6 @@ def test_deck_and_system_keys_are_no_store() -> None:
         == NO_STORE_CACHE_CONTROL
     )
     assert (
-        media_cache_control_for_key("system/card_back.png")
+        media_cache_control_for_key("system/card_back.webp")
         == NO_STORE_CACHE_CONTROL
     )
