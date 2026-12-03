@@ -18,7 +18,6 @@ import {
 import { CardEnlargeOverlay } from "@/components/Playtester/board/CardLargeOverlay"
 import "@/components/decks/DeckCardStack.css"
 import {
-  cardFaceUrl,
   cardGridUrl,
   type DeckCardEntry,
 } from "@/lib/api/decks"
@@ -49,10 +48,6 @@ export function DeckPilotSlot({
   const art =
     pilot && !classified
       ? cardGridUrl(pilot.card)
-      : null
-  const faceArt =
-    pilot && !classified
-      ? cardFaceUrl(pilot.card)
       : null
 
   useEffect(() => {
@@ -194,9 +189,9 @@ export function DeckPilotSlot({
               classification={classification!}
               size="enlarge"
             />
-          ) : faceArt ? (
+          ) : art ? (
             <img
-              src={faceArt}
+              src={art}
               alt={pilot.card.card_name}
               className="deck-card-enlarge__art clip-angled"
               draggable={false}

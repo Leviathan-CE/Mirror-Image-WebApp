@@ -74,6 +74,7 @@ export function deckEntryToPlayInstance(
       card_name: string
       card_art_path: string | null
       card_thumbnail_path?: string | null
+      card_grid_path?: string | null
       card_art_version?: number | null
       cost?: string[] | null
     }
@@ -96,7 +97,11 @@ export function deckEntryToPlayInstance(
     name: entry.card.card_name,
     artPath: classified
       ? null
-      : (entry.card.card_thumbnail_path ?? entry.card.card_art_path),
+      : (
+          entry.card.card_grid_path
+          ?? entry.card.card_thumbnail_path
+          ?? entry.card.card_art_path
+        ),
     artVersion: classified ? null : (entry.card.card_art_version ?? null),
     cost: classified
       ? []
@@ -122,6 +127,7 @@ export function expandDeckToPlayInstances(
       card_name: string
       card_art_path: string | null
       card_thumbnail_path?: string | null
+      card_grid_path?: string | null
       card_art_version?: number | null
       cost?: string[] | null
     }

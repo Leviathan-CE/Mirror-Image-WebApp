@@ -74,6 +74,7 @@ export {
   updateDeckCard,
   updateDeckCategory,
   cardArtUrl,
+  cardBoardArtPath,
   cardFaceUrl,
   cardGridUrl,
   type AddDeckCardPayload,

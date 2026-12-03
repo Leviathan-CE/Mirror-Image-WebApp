@@ -25,7 +25,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { EditBox } from "@/components/ui/EditBox"
 import type { CardBackOption } from "@/lib/api/assets"
-import { cardFaceUrl } from "@/lib/api/decks"
+import { cardGridUrl } from "@/lib/api/decks"
 
 const PREVIEW_PAGE_W_PX = 220
 
@@ -93,7 +93,7 @@ function PrintoutSheetPreview({
           (layout.originX + col * (layout.cardW + PRINTOUT_GAP_MM)) * scale
         const y =
           (layout.originY + row * (layout.cardH + PRINTOUT_GAP_MM)) * scale
-        const src = showBacks ? cardBackSrc : cardFaceUrl(slot)
+        const src = showBacks ? cardBackSrc : cardGridUrl(slot)
         const label = showBacks ? "Card back" : slot.card_name
         return (
           <div
