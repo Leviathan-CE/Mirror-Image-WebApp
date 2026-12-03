@@ -178,6 +178,18 @@ describe("cardBoardArtPath", () => {
   })
 })
 
+describe("cardBoardArtPath", () => {
+  it("prefers grid over thumbnail and illustration", () => {
+    expect(
+      cardBoardArtPath({
+        card_grid_path: "media/set/card_grid.webp",
+        card_thumbnail_path: "media/set/card_thumbnail.png",
+        card_art_path: "media/set/art_only.png",
+      })
+    ).toBe("media/set/card_grid.webp")
+  })
+})
+
 describe("cardGridUrl", () => {
   it("uses the grid path", () => {
     const url = cardGridUrl({
