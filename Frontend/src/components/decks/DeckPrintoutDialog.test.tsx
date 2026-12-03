@@ -67,7 +67,7 @@ describe("DeckPrintoutDialog", () => {
         deckName="Core Set"
         cardBackOptions={[FREE_CARD_BACK_OPTION]}
         busy
-        progress={{ done: 3, total: 10, phase: "faces" }}
+        progress={{ done: 3, total: 10 }}
         onCancel={vi.fn()}
         onGenerate={vi.fn()}
       />
@@ -79,45 +79,6 @@ describe("DeckPrintoutDialog", () => {
       })
     ).toHaveAttribute("aria-valuenow", "3")
     expect(screen.getByText("3 / 10")).toBeInTheDocument()
-    expect(
-      screen.getAllByText("Adding cards…").length
-    ).toBeGreaterThan(0)
-  })
-
-  it("labels the backs and saving phases", () => {
-    const { rerender } = render(
-      <DeckPrintoutDialog
-        open
-        slots={slots}
-        deckName="Core Set"
-        cardBackOptions={[FREE_CARD_BACK_OPTION]}
-        busy
-        progress={{ done: 8, total: 12, phase: "backs" }}
-        onCancel={vi.fn()}
-        onGenerate={vi.fn()}
-      />
-    )
-
-    expect(
-      screen.getAllByText("Adding card backs…").length
-    ).toBeGreaterThan(0)
-
-    rerender(
-      <DeckPrintoutDialog
-        open
-        slots={slots}
-        deckName="Core Set"
-        cardBackOptions={[FREE_CARD_BACK_OPTION]}
-        busy
-        progress={{ done: 11, total: 12, phase: "saving" }}
-        onCancel={vi.fn()}
-        onGenerate={vi.fn()}
-      />
-    )
-
-    expect(
-      screen.getAllByText("Saving PDF…").length
-    ).toBeGreaterThan(0)
   })
 
   it("lets staff pick between free and original backs", async () => {

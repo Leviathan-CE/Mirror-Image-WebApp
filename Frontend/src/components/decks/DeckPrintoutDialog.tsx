@@ -45,11 +45,7 @@ export type DeckPrintoutDialogProps = {
   duplexEntitled?: boolean
   busy: boolean
   /** Live card-stamp progress while the PDF builds. */
-  progress?: {
-    done: number
-    total: number
-    phase?: DeckPrintoutPhase
-  } | null
+  progress?: { done: number; total: number } | null
   onCancel: () => void
   onGenerate: (options: DeckPrintoutDialogOptions) => void
 }
@@ -368,7 +364,7 @@ export function DeckPrintoutDialog({
                 + "text-xs text-cyan-200/80"
               }
             >
-              <span>{printoutPhaseLabel(progress?.phase)}</span>
+              <span>Building PDF…</span>
               <span>
                 {progress && progress.total > 0
                   ? `${progress.done} / ${progress.total}`

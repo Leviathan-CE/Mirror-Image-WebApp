@@ -970,28 +970,21 @@ export function CardLibraryBrowser({
     </>
   )
 
-  // Deck side panel: filters stay put; only the card grid scrolls.
+  // Deck side panel: match STATS — capped height + styled scrollbar.
   if (compact) {
     return (
       <div
         className={cn(
-          "flex max-h-[calc(100vh-8rem)] min-h-0 flex-col",
+          "mi-scrollbar flex max-h-[calc(100vh-8rem)]",
+          "min-h-0 flex-col overflow-y-auto pr-1",
           className
         )}
       >
-        <div className="shrink-0">
-          {header}
-          {filters}
-          {paginationBar("top")}
-        </div>
-        <div
-          className={
-            "mi-scrollbar min-h-0 flex-1 overflow-y-auto pr-1"
-          }
-        >
-          {results}
-          {paginationBar("bottom")}
-        </div>
+        {header}
+        {filters}
+        {paginationBar("top")}
+        {results}
+        {paginationBar("bottom")}
         <CardDetailOverlay
           card={selected}
           change={selectedChange}
