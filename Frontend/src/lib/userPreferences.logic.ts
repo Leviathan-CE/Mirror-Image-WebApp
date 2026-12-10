@@ -18,6 +18,7 @@ export const PREF_STORAGE = {
   deckView: "mi-deck-card-view-mode",
   deckSort: "mi-deck-card-sort-mode",
   deckBrowseWidth: "mi-deck-browse-width-px",
+  deckBrowseHeight: "mi-deck-browse-height-px",
   librarySort: "mi-library-sort-mode",
   libraryPageSize: "mi-library-page-size",
   libraryPreviewPx: "mi-library-preview-card-min-px",
@@ -31,6 +32,9 @@ export type LibraryPageSize = (typeof LIBRARY_PAGE_SIZES)[number]
 export const BROWSE_WIDTH_MIN = 280
 export const BROWSE_WIDTH_MAX = 2400
 export const BROWSE_WIDTH_DEFAULT = 352
+export const BROWSE_HEIGHT_MIN = 320
+export const BROWSE_HEIGHT_MAX = 16000
+export const BROWSE_HEIGHT_DEFAULT = 640
 export const PREVIEW_PX_MIN = 72
 export const PREVIEW_PX_MAX = 300
 export const PREVIEW_PX_DEFAULT = 112
@@ -58,6 +62,7 @@ export type UserPreferences = {
   deck_view: DeckCardViewMode
   deck_sort: DeckCardSortMode
   deck_browse_width_px: number
+  deck_browse_height_px: number
   library_sort: CardLibrarySortMode
   library_page_size: LibraryPageSize
   library_preview_px: number
@@ -73,6 +78,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   deck_view: "cards",
   deck_sort: "type",
   deck_browse_width_px: BROWSE_WIDTH_DEFAULT,
+  deck_browse_height_px: BROWSE_HEIGHT_DEFAULT,
   library_sort: "name",
   library_page_size: 25,
   library_preview_px: PREVIEW_PX_DEFAULT,
@@ -119,6 +125,25 @@ export function isLibraryPageSize(value: number): value is LibraryPageSize {
 
 export function clampPreviewPx(value: number): number {
   return clampInt(value, PREVIEW_PX_MIN, PREVIEW_PX_MAX, PREVIEW_PX_DEFAULT)
+}
+
+export function clampBrowseHeight(
+  value: number,
+  viewportMax?: number
+): number {
+  const hi =
+    viewportMax != null
+      ? Math.min(
+        BROWSE_HEIGHT_MAX,
+        Math.max(BROWSE_HEIGHT_MIN, viewportMax)
+      )
+      : BROWSE_HEIGHT_MAX
+  return clampInt(
+    value,
+    BROWSE_HEIGHT_MIN,
+    hi,
+    BROWSE_HEIGHT_DEFAULT
+  )
 }
 
 export function clampBrowseWidth(value: number, viewportMax?: number): number {
@@ -224,6 +249,9 @@ export function normalizeUserPreferences(raw: unknown): UserPreferences {
     deck_browse_width_px: clampBrowseWidth(
       Number(data.deck_browse_width_px)
     ),
+    deck_browse_height_px: clampBrowseHeight(
+      Number(data.deck_browse_height_px)
+    ),
     library_sort: isLibrarySortMode(libSort)
       ? libSort
       : DEFAULT_USER_PREFERENCES.library_sort,
@@ -272,6 +300,10 @@ export function readLocalPreferencePatch(): UserPreferencesPatch {
   if (sort != null && isDeckSort(sort)) patch.deck_sort = sort
   const width = readLocalRaw(PREF_STORAGE.deckBrowseWidth)
   if (width != null) patch.deck_browse_width_px = clampBrowseWidth(Number(width))
+  const height = readLocalRaw(PREF_STORAGE.deckBrowseHeight)
+  if (height != null) {
+    patch.deck_browse_height_px = clampBrowseHeight(Number(height))
+  }
   const libSort = readLocalRaw(PREF_STORAGE.librarySort)
   if (libSort != null && isLibrarySortMode(libSort)) patch.library_sort = libSort
   const page = readLocalRaw(PREF_STORAGE.libraryPageSize)
@@ -314,6 +346,10 @@ export function writeLocalPreferences(prefs: UserPreferences): void {
   writeLocalRaw(PREF_STORAGE.deckView, prefs.deck_view)
   writeLocalRaw(PREF_STORAGE.deckSort, prefs.deck_sort)
   writeLocalRaw(PREF_STORAGE.deckBrowseWidth, String(prefs.deck_browse_width_px))
+  writeLocalRaw(
+    PREF_STORAGE.deckBrowseHeight,
+    String(prefs.deck_browse_height_px)
+  )
   writeLocalRaw(PREF_STORAGE.librarySort, prefs.library_sort)
   writeLocalRaw(PREF_STORAGE.libraryPageSize, String(prefs.library_page_size))
   writeLocalRaw(PREF_STORAGE.libraryPreviewPx, String(prefs.library_preview_px))

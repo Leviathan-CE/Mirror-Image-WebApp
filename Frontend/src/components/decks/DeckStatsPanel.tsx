@@ -34,6 +34,8 @@ type DeckStatsPanelProps = {
   token: string | null
   disabled: boolean
   onAddTag: (tag: string) => void
+  /** Community viewers can read suggested tags without adding them. */
+  canAddTags?: boolean
 }
 
 type SimilarState = {
@@ -208,6 +210,7 @@ export function DeckStatsPanel({
   token,
   disabled,
   onAddTag,
+  canAddTags = true,
 }: DeckStatsPanelProps) {
   const model = useMemo(() => buildDeckStats(deck), [deck])
   const [seat, setSeat] = useState<Seat>("first")
@@ -793,6 +796,7 @@ export function DeckStatsPanel({
         compared={similar.compared}
         tags={suggestions}
         disabled={disabled}
+        canAddTags={canAddTags}
         onAddTag={onAddTag}
       />
     </div>
@@ -1005,6 +1009,7 @@ function SimilarTags({
   compared,
   tags,
   disabled,
+  canAddTags,
   onAddTag,
 }: {
   pending: boolean
@@ -1012,6 +1017,7 @@ function SimilarTags({
   compared: number
   tags: SimilarDeckTag[]
   disabled: boolean
+  canAddTags: boolean
   onAddTag: (tag: string) => void
 }) {
   if (pending || status === "loading") {
@@ -1042,6 +1048,25 @@ function SimilarTags({
       </p>
     )
   }
+  if (!canAddTags) {
+    return (
+      <div className="mt-2 flex flex-wrap gap-1">
+        {tags.map((row) => (
+          <span
+            key={row.tag}
+            title={`Used on ${row.decks} similar decks`}
+            className={
+              "border border-cyan-500/40 px-3 py-1.5 font-mono " +
+              "text-sm text-cyan-100"
+            }
+          >
+            {row.tag}
+          </span>
+        ))}
+      </div>
+    )
+  }
+
   return (
     <div className="mt-2 flex flex-wrap gap-1">
       {tags.map((row) => (

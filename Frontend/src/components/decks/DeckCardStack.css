@@ -875,3 +875,67 @@
   border: 1px solid rgb(34 211 238 / 0.5);
   box-shadow: 0 10px 28px rgb(0 0 0 / 0.55);
 }
+
+/* Community deck stats: fade and fold open, then reverse on close. */
+.deck-stats-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition:
+    grid-template-rows 280ms ease,
+    opacity 280ms ease,
+    transform 280ms ease,
+    width 280ms ease,
+    padding 280ms ease,
+    border-color 280ms ease;
+}
+
+.deck-stats-reveal > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.deck-stats-reveal-open > .mi-scrollbar {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.deck-stats-reveal-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.deck-stats-reveal-closed {
+  pointer-events: none;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-color: transparent;
+}
+
+@media (min-width: 1280px) {
+  .deck-stats-reveal {
+    width: 0;
+    transform: translateX(18px);
+    grid-template-rows: 1fr;
+  }
+
+  .deck-stats-reveal-open {
+    width: var(--browse-w);
+    transform: translateX(0);
+  }
+
+  .deck-stats-reveal-closed {
+    width: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-stats-reveal {
+    transition: none;
+  }
+}

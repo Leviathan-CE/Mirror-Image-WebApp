@@ -12,6 +12,7 @@ def test_normalize_drops_unknown_and_clamps():
             "deck_view": "list",
             "deck_sort": "nope",
             "deck_browse_width_px": 50,
+            "deck_browse_height_px": 10,
             "library_page_size": 99,
             "library_preview_px": 900,
             "extra": True,
@@ -20,6 +21,7 @@ def test_normalize_drops_unknown_and_clamps():
     assert out["deck_view"] == "list"
     assert out["deck_sort"] == "type"
     assert out["deck_browse_width_px"] == 280
+    assert out["deck_browse_height_px"] == 320
     assert out["library_page_size"] == 25
     assert out["library_preview_px"] == 300
     assert "extra" not in out

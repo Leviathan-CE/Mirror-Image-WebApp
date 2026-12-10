@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  clampBrowseHeight,
   clampBrowseWidth,
   clampPreviewPx,
   normalizeStartSections,
@@ -40,7 +41,13 @@ describe("normalizeUserPreferences", () => {
 
   it("clamps sizes", () => {
     expect(clampBrowseWidth(10)).toBe(280)
+    expect(clampBrowseHeight(10)).toBe(320)
+    expect(clampBrowseHeight(4000)).toBe(4000)
+    expect(clampBrowseHeight(20000)).toBe(16000)
     expect(clampPreviewPx(900)).toBe(300)
+    expect(
+      normalizeUserPreferences({}).deck_browse_height_px
+    ).toBe(640)
   })
 
   it("detects unset blobs", () => {
