@@ -20,6 +20,9 @@ LIBRARY_PAGE_SIZES = frozenset({5, 10, 25, 50, 100, 150, 200})
 BROWSE_WIDTH_MIN = 280
 BROWSE_WIDTH_MAX = 2400
 BROWSE_WIDTH_DEFAULT = 352
+BROWSE_HEIGHT_MIN = 320
+BROWSE_HEIGHT_MAX = 16000
+BROWSE_HEIGHT_DEFAULT = 640
 PREVIEW_PX_MIN = 72
 PREVIEW_PX_MAX = 300
 PREVIEW_PX_DEFAULT = 112
@@ -39,6 +42,7 @@ DEFAULT_PREFERENCES: dict[str, Any] = {
     "deck_view": "cards",
     "deck_sort": "type",
     "deck_browse_width_px": BROWSE_WIDTH_DEFAULT,
+    "deck_browse_height_px": BROWSE_HEIGHT_DEFAULT,
     "library_sort": "name",
     "library_page_size": 25,
     "library_preview_px": PREVIEW_PX_DEFAULT,
@@ -162,6 +166,12 @@ def normalize_user_preferences(raw: Any) -> dict[str, Any]:
             BROWSE_WIDTH_MIN,
             BROWSE_WIDTH_MAX,
             BROWSE_WIDTH_DEFAULT,
+        ),
+        "deck_browse_height_px": _clamp_int(
+            data.get("deck_browse_height_px"),
+            BROWSE_HEIGHT_MIN,
+            BROWSE_HEIGHT_MAX,
+            BROWSE_HEIGHT_DEFAULT,
         ),
         "library_sort": lib_sort if lib_sort in LIBRARY_SORTS else "name",
         "library_page_size": (

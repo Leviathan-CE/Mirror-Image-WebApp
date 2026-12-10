@@ -1019,7 +1019,7 @@ export function CardLibraryBrowser({
     return (
       <div
         className={cn(
-          "flex max-h-[calc(100vh-8rem)] min-h-0 flex-col",
+          "flex h-full max-h-full min-h-0 flex-col",
           className
         )}
       >

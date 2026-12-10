@@ -388,7 +388,12 @@ export function HowToPlayPage() {
                                 <Term>Hold</Term> on an objective you already controlled last turn,
                                 or by a card effect that gives you that point. Conquer and other
                                 non-card gains stop one short of your victory number until you Hold
-                                (or a card effect awards the last point).
+                                (or a card effect awards the last point). To claim that last point
+                                by Hold, you must first qualify. On your turn, if you need the last
+                                point, each unit you control on an objective is{" "}
+                                <Term>vital</Term>. If a vital unit lives until your next turn, you
+                                may claim the last victory point by Holding with that unit, if it
+                                has an <GameIcon name="oc" /> value.
                             </Important>
                             <p>
                                 Units have an <Term>objective control</Term> value{" "}
@@ -407,9 +412,11 @@ export function HowToPlayPage() {
                                     <Term>Hold</Term>: On your turn, choose one unit you control on
                                     an objective and <GameIcon name="expend" /> it to gain{" "}
                                     <GameIcon name="vp" /> equal to that unit&apos;s{" "}
-                                    <GameIcon name="oc" />. That objective is Held for the turn —
-                                    you cannot Hold it again with a second unit. You may Hold each
-                                    different objective you control once per turn (one unit each).
+                                    <GameIcon name="oc" />. You may Hold as many times as you like.
+                                    Hold can award at most 4 <GameIcon name="vp" /> from each
+                                    objective, and at most 8 <GameIcon name="vp" /> total each turn.
+                                    The last point has an extra requirement; see{" "}
+                                    <SectionLink href="#how-to-win">How to Win</SectionLink>.
                                 </li>
                                 <li>
                                     Some cards also give or take away <GameIcon name="vp" />.
@@ -969,8 +976,10 @@ export function HowToPlayPage() {
                                     cause Conquer). <Term>Hold</Term>: on your turn,{" "}
                                     <GameIcon name="expend" /> one unit on an objective to gain{" "}
                                     <GameIcon name="vp" /> equal to its <GameIcon name="oc" />.
-                                    One unit per objective per turn — not two units on the same
-                                    objective. See{" "}
+                                    You may Hold as many times as you like. Hold can award at most
+                                    4 <GameIcon name="vp" /> from each objective, and at most 8{" "}
+                                    <GameIcon name="vp" /> total each turn. To claim the last point
+                                    by Hold, a vital unit must live until your next turn. See{" "}
                                     <SectionLink href="#how-to-win">How to Win</SectionLink>.
                                 </p>
                                 <p className="font-semibold text-cyan-200">Moving onto an objective</p>

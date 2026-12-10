@@ -69,8 +69,10 @@ import {
 } from "@/lib/subscription.logic"
 import { cn } from "@/lib/utils"
 import {
+  BROWSE_HEIGHT_DEFAULT,
   BROWSE_WIDTH_DEFAULT,
   BROWSE_WIDTH_MIN,
+  clampBrowseHeight,
   clampBrowseWidth,
 } from "@/lib/userPreferences.logic"
 
@@ -90,6 +92,10 @@ function clampDeckBrowseWidth(width: number): number {
   return clampBrowseWidth(width, maxBrowseWidth())
 }
 
+function clampDeckBrowseHeight(height: number): number {
+  return clampBrowseHeight(height)
+}
+
 export function DeckPage() {
   const { deckId: deckIdParam } = useParams()
   const deckId = Number(deckIdParam)
@@ -98,6 +104,7 @@ export function DeckPage() {
   const cardBackOptions = useCardBackOptions()
   const { prefs, patchPrefs } = useUserPreferences()
   const browseWidth = clampDeckBrowseWidth(prefs.deck_browse_width_px)
+  const browseHeight = clampDeckBrowseHeight(prefs.deck_browse_height_px)
   const cardSortMode = prefs.deck_sort
   const cardViewMode = prefs.deck_view
 
@@ -120,6 +127,9 @@ export function DeckPage() {
   const [searchMenuOpen, setSearchMenuOpen] = useState(false)
   const [allowPilotInDeck, setAllowPilotInDeck] = useState(false)
   const [browseOpen, setBrowseOpen] = useState(true)
+  const [viewerStatsOpen, setViewerStatsOpen] = useState(false)
+  const [viewerStatsPresent, setViewerStatsPresent] = useState(false)
+  const [viewerStatsVisible, setViewerStatsVisible] = useState(false)
   const [tagDraft, setTagDraft] = useState("")
   const [printoutBusy, setPrintoutBusy] = useState(false)
   const [printoutProgress, setPrintoutProgress] =
@@ -131,6 +141,38 @@ export function DeckPage() {
     startX: number
     startWidth: number
   } | null>(null)
+  const browseHeightResizeRef = useRef<{
+    pointerId: number
+    startY: number
+    startHeight: number
+  } | null>(null)
+
+  useEffect(() => {
+    if (viewerStatsOpen) {
+      setViewerStatsPresent(true)
+      let inner = 0
+      const outer = requestAnimationFrame(() => {
+        inner = requestAnimationFrame(() => {
+          setViewerStatsVisible(true)
+        })
+      })
+      return () => {
+        cancelAnimationFrame(outer)
+        cancelAnimationFrame(inner)
+      }
+    }
+
+    setViewerStatsVisible(false)
+    const hideMs = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches
+      ? 0
+      : 280
+    const timer = window.setTimeout(() => {
+      setViewerStatsPresent(false)
+    }, hideMs)
+    return () => window.clearTimeout(timer)
+  }, [viewerStatsOpen])
 
   useEffect(() => {
     const clamped = clampDeckBrowseWidth(prefs.deck_browse_width_px)
@@ -182,6 +224,45 @@ export function DeckPage() {
     const drag = browseResizeRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
     browseResizeRef.current = null
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    } catch {
+      /* already released */
+    }
+  }
+
+  function onBrowseHeightPointerDown(
+    event: ReactPointerEvent<HTMLDivElement>
+  ) {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    browseHeightResizeRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startHeight: browseHeight,
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function onBrowseHeightPointerMove(
+    event: ReactPointerEvent<HTMLDivElement>
+  ) {
+    const drag = browseHeightResizeRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    patchPrefs({
+      deck_browse_height_px: clampDeckBrowseHeight(
+        drag.startHeight + (event.clientY - drag.startY)
+      ),
+    })
+  }
+
+  function onBrowseHeightPointerUp(
+    event: ReactPointerEvent<HTMLDivElement>
+  ) {
+    const drag = browseHeightResizeRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    browseHeightResizeRef.current = null
     try {
       event.currentTarget.releasePointerCapture(event.pointerId)
     } catch {
@@ -824,7 +905,26 @@ export function DeckPage() {
                       statsOn={!browseOpen}
                       onChange={(statsOn) => setBrowseOpen(!statsOn)}
                     />
-                  ) : null}
+                  ) : (
+                    <button
+                      type="button"
+                      aria-pressed={viewerStatsOpen}
+                      aria-label="Deck stats"
+                      className={
+                        "font-buahs93 h-8 border px-3 " +
+                        "text-xs tracking-wide " +
+                        "transition-colors duration-200 " +
+                        (viewerStatsOpen
+                          ? "border-cyan-300 bg-cyan-400/20 text-cyan-50"
+                          : "border-cyan-500/30 bg-black/80 text-cyan-100")
+                      }
+                      onClick={() =>
+                        setViewerStatsOpen(!viewerStatsOpen)
+                      }
+                    >
+                      {viewerStatsOpen ? "STATS ON" : "STATS OFF"}
+                    </button>
+                  )}
                 </div>
                 <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-center md:justify-end">
                   <GlitchFx
@@ -875,7 +975,8 @@ export function DeckPage() {
             <div
               className={cn(
                 "flex flex-col gap-6",
-                canEdit && "xl:flex-row xl:items-start"
+                (canEdit || viewerStatsPresent) &&
+                  "xl:flex-row xl:items-start"
               )}
             >
               <div className="min-w-0 flex-1">
@@ -903,18 +1004,33 @@ export function DeckPage() {
                 />
               </div>
 
-              {canEdit ? (
+              {canEdit || viewerStatsPresent ? (
                 <aside
-                  className="relative flex w-full shrink-0 flex-col overflow-visible border border-cyan-500/25 bg-black/55 p-3 xl:w-[var(--browse-w)]"
+                  className={cn(
+                    "relative flex w-full shrink-0 flex-col border border-cyan-500/25 bg-black/55 p-3",
+                    canEdit
+                      ? "overflow-visible xl:w-[var(--browse-w)]"
+                      : "deck-stats-reveal",
+                    !canEdit && viewerStatsVisible
+                      ? "deck-stats-reveal-open"
+                      : null,
+                    !canEdit && !viewerStatsVisible
+                      ? "deck-stats-reveal-closed"
+                      : null
+                  )}
                   style={{
-                    ["--browse-w" as string]: browseOpen
+                    ["--browse-w" as string]: canEdit && browseOpen
                       ? `${browseWidth}px`
                       : `${Math.max(browseWidth, 480)}px`,
+                    height: canEdit && browseOpen
+                      ? `${browseHeight}px`
+                      : undefined,
                   }}
+                  aria-hidden={!canEdit && !viewerStatsVisible}
                 >
-                  {browseOpen ? (
+                  {canEdit && browseOpen ? (
                     <CardLibraryBrowser
-                      className="min-h-0 w-full flex-1"
+                      className="h-full min-h-0 w-full flex-1"
                       token={token}
                       compact
                       draggable
@@ -935,7 +1051,8 @@ export function DeckPage() {
                       key={deck.id}
                       deck={deck}
                       token={token}
-                      disabled={saving}
+                      disabled={saving || !canEdit}
+                      canAddTags={canEdit}
                       onAddTag={(tag) => {
                         void onAddTag(tag)
                       }}
@@ -960,6 +1077,29 @@ export function DeckPage() {
                       className="absolute inset-y-3 left-0.5 w-0.5 bg-cyan-400/35"
                     />
                   </div>
+                  {canEdit && browseOpen ? (
+                    <div
+                      role="separator"
+                      aria-orientation="horizontal"
+                      aria-label="Resize card library height"
+                      title="Drag to resize height · double-click to reset"
+                      className="absolute bottom-0 left-0 z-20 h-2 w-full cursor-row-resize touch-none"
+                      onPointerDown={onBrowseHeightPointerDown}
+                      onPointerMove={onBrowseHeightPointerMove}
+                      onPointerUp={onBrowseHeightPointerUp}
+                      onPointerCancel={onBrowseHeightPointerUp}
+                      onDoubleClick={() =>
+                        patchPrefs({
+                          deck_browse_height_px: BROWSE_HEIGHT_DEFAULT,
+                        })
+                      }
+                    >
+                      <span
+                        aria-hidden
+                        className="absolute inset-x-3 bottom-0.5 h-0.5 bg-cyan-400/35"
+                      />
+                    </div>
+                  ) : null}
                 </aside>
               ) : null}
             </div>

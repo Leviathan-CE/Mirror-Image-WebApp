@@ -14,7 +14,17 @@
 
 > 100.4.1. Each pilot has its own victory number.
 >
-> 100.4.2. The last `[VP]` needed to win can be gained only by Hold (see rule 250.7.2) on an objective that player already controlled at the start of that turn, or by a card effect that awards `[VP]`. Conquer cannot award that point. If Conquer or another non-card gain would meet or exceed that player's victory number, that player gains `[VP]` only until they are one below it, and that gain does not win the game.
+> 100.4.2. The last `[VP]` needed to win can be gained only by Hold (see rule 250.7.2) on an objective that player already controlled at the start of that turn, or by a card effect that awards `[VP]`. A Hold can award that point only if it also meets the vital-unit requirement in rules 100.4.3 through 100.4.7. Conquer cannot award that point. If Conquer or another non-card gain would meet or exceed that player's victory number, that player gains `[VP]` only until they are one below it, and that gain does not win the game.
+>
+> 100.4.3. To qualify to gain the last `[VP]` needed to win by Hold, and to start tracking that win condition, follow rules 100.4.4 through 100.4.7.
+>
+> 100.4.4. On your turn, if you need the last `[VP]` to reach your victory number, each unit you control on an objective is **vital**. This starts tracking the win condition. While it is still your turn and you still need that last `[VP]`, a unit you control that is on an objective also becomes vital.
+>
+> 100.4.5. A vital unit stays vital while it remains in play under your control. If it leaves play before your next turn, it is no longer vital.
+>
+> 100.4.6. If a vital unit lives until your next turn, you may claim the last `[VP]` needed to win by Holding with that unit, if it has an `[OC]` value. That Hold must still follow rule 100.4.2.
+>
+> 100.4.7. Hold cannot award the last `[VP]` needed to win unless the unit activating Hold is a vital unit that has lived until your current turn and has an `[OC]` value. If that Hold would award the last `[VP]`, it may do so. A Hold with any other unit cannot award that point. If that Hold would meet or exceed your victory number, gain `[VP]` only until you are one below it.
 
 100.5. Players score `[VP]` by controlling **objectives**: Conquer when you gain control of one, and Hold by activating a unit on an objective you control (see section 250). A card effect may also give or take `[VP]`. A card-effect gain may award the winning `[VP]` (see rule 100.4.2).
 
@@ -82,6 +92,8 @@
 
 200.2. **Deck**: Your face-down shuffled deck of entity and cyberspell cards.
 
+> 200.2.1. If a player has revealed the top card of their deck, and an effect would have that player draw more than one card, reveal each of those cards before adding it to that player's hand.
+
 200.3. **Battlefield**: Where played entities go unless time counters were used (see rule 700.4). Units on an objective are on the battlefield (see rule 200.11).
 
 200.4. **Stockpile**: Where readied resources are stored and where time-counter cards wait. **Expend** a resource (turn it 90° horizontal) to add its color to your resource pool.
@@ -130,15 +142,19 @@
 >
 > 250.7.1.5. If you control no units on that objective when Conquer would resolve, you gain 0 `[VP]` from that Conquer.
 
-250.7.2. **Hold.** While a unit you control is on an objective, it has `[EXPEND]: Gain [VP] equal to this unit's [OC]`. Then check win (see rule 100.4). Hold can award the winning `[VP]` (see rule 100.4.2).
+250.7.2. **Hold.** While a unit you control is on an objective, it has `[EXPEND]: Gain [VP] equal to this unit's [OC]`. Then check win (see rule 100.4). Hold can award the winning `[VP]` only if it meets rules 100.4.2 through 100.4.7.
 
 > 250.7.2.1. Activate Hold only during your turn.
 >
-> 250.7.2.2. Each of your turns, you may Hold each objective you control **at most once**. To Hold an objective, choose **one** unit you control on that objective and activate its Hold ability. A second unit on the same objective cannot Hold that objective again that turn.
+> 250.7.2.2. Each of your turns, you may Hold as many times as you like. To Hold, choose one unit you control on an objective and activate its Hold ability.
 >
-> 250.7.2.3. You may Hold different objectives on the same turn (one unit per objective).
+> 250.7.2.3. You may Hold the same objective more than once on the same turn, and you may Hold different objectives on the same turn.
 >
 > 250.7.2.4. You cannot Hold an objective you do not control.
+>
+> 250.7.2.5. Each of your turns, Hold can award at most 4 `[VP]` from each objective.
+>
+> 250.7.2.6. Each of your turns, Hold can award at most 8 `[VP]` total. If a Hold would exceed the limit in rule 250.7.2.5 or this limit, gain only enough `[VP]` to reach that limit.
 
 250.7.3. **Empty deck.** If you would draw a card while your deck has no cards, you do not draw that card. Instead, a target opponent gains 2 `[VP]`. Then shuffle your discard pile back into your deck and draw a card. Then check win (see rule 100.4). This gain follows rule 100.4.2 (it cannot award the winning `[VP]`).
 
@@ -183,6 +199,8 @@
 > 255.5.1. If an augment modifies your pilot's starting values, including printed `[TLV]`, apply that modification when the augment enters during setup.
 >
 > 255.5.2. An effect that adds to or subtracts from the `[TLV]` printed on your pilot modifies that pilot's `[TLV]` as in rule 100.6.3.
+>
+> 255.5.3. An augment cannot reduce a pilot's health value below 1. If an augment would reduce that health value below 1, it becomes 1 instead. If the `[TLV]` is split `[dmg|hp]`, this applies to the health value.
 
 255.6. You may replace up to two of the three objective cards you bring with augments. You must still bring at least one objective card (see rules 900.1 and 900.2.7).
 
@@ -267,6 +285,8 @@
 > 350.4.3. Generic pips are not colored pips. They are ignored when converting resources (see rule 601.1).
 >
 > 350.4.4. Time counters may reduce generic pip costs only (see rule 700.4).
+>
+> 350.4.5. An invoke cost that includes a grey X (`[GENX]`) may pay that `[GENX]` with time counters. Each time counter pays 1 of the value chosen for X (see rule 700.4.1).
 
 ---
 

@@ -106,4 +106,23 @@ describe("DeckStatsPanel", () => {
       expect(fetchSimilar).toHaveBeenCalled()
     })
   })
+
+  it("shows suggested tags without add buttons for viewers", async () => {
+    const onAddTag = vi.fn()
+    render(
+      <DeckStatsPanel
+        deck={sampleDeck()}
+        token={null}
+        disabled={true}
+        canAddTags={false}
+        onAddTag={onAddTag}
+      />
+    )
+
+    expect(await screen.findByText("Aggro")).toBeTruthy()
+    expect(
+      screen.queryByRole("button", { name: "Aggro" })
+    ).toBeNull()
+    expect(onAddTag).not.toHaveBeenCalled()
+  })
 })
