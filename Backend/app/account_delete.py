@@ -1,9 +1,13 @@
 """Self-serve and admin account purge.
 
-Stripe is cancelled before any row is removed. Decks linked only to this
-user are deleted; shared decks keep other owners. The mailing-list row
-for this email is hard-deleted. Then the user row goes, and FK CASCADE
-clears grants, tokens, oauth, and user_has_decks.
+DB rows are removed first: decks linked only to this user are deleted
+(shared decks keep other owners), the mailing-list row for this email is
+hard-deleted, then the user row goes (FK CASCADE clears grants, tokens,
+oauth, and user_has_decks). Stripe is cancelled last, right before the
+caller commits. Stripe cancellation cannot be undone, but a DB statement
+can still fail and roll back the whole transaction; running Stripe last
+means that failure is caught before the irreversible step, instead of
+after it.
 """
 
 from __future__ import annotations
@@ -157,9 +161,9 @@ def purge_account(
     if role == "admin" and _count_active_admins(cur) <= 1:
         raise AccountDeleteError("cannot_remove_last_admin")
 
-    cancel_stripe_for_user(
-        customer_id=customer_id, subscription_id=subscription_id
-    )
     delete_owned_decks(cur, user_id=user_id)
     scrub_mailing_list(cur, email=email)
     delete_user_row(cur, user_id=user_id)
+    cancel_stripe_for_user(
+        customer_id=customer_id, subscription_id=subscription_id
+    )
