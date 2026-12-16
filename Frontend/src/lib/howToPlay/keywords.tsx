@@ -114,6 +114,13 @@ export const KEYWORD_ABILITIES: KeywordAbility[] = [
     name: "SURGE",
     text: "This card can be invoked any time a Quick Hack can be played.",
   },
+  {
+    name: "TAKE POINT",
+    text:
+      "When an opponent assigns damage from an attack, if this unit " +
+      "is readied, that opponent must first assign to this unit the " +
+      "amount of damage needed to defeat this unit.",
+  },
   // {
   //   name: "WEAKENED X",
   //   text: "Whenever this asset deals damage, it deals X less damage.",
@@ -130,6 +137,8 @@ const KEYWORD_ALIASES: Record<string, string> = {
   CORROSIVEBILE: "CORROSIVE BILE",
   COUNTER_ATTACK: "COUNTER ATTACK",
   COUNTERATTACK: "COUNTER ATTACK",
+  TAKE_POINT: "TAKE POINT",
+  TAKEPOINT: "TAKE POINT",
   HIT_N_RUN: "HIT'N RUN",
   "HIT N RUN": "HIT'N RUN",
   HITNRUN: "HIT'N RUN",
