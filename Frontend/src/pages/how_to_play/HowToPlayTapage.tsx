@@ -540,7 +540,7 @@ export function HowToPlayPage() {
                                                 <GameIcon name="start" /> tag.
                                             </li>
                                             <li>
-                                                <Term>Hold.</Term> You may select one objective you
+                                                <Term>Hold.</Term> You may select each objective you
                                                 control and gain up to 4 <GameIcon name="vp" /> from
                                                 the <GameIcon name="oc" /> of units you control on
                                                 it. Those units do not expend. Then check for a win.
