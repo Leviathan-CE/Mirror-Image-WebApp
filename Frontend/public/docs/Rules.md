@@ -146,9 +146,9 @@
 
 > 250.7.2.1. Hold happens during the start of your turn (see rule 400.2.2.3).
 >
-> 250.7.2.2. Select one objective. You cannot Hold an objective you do not control.
+> 250.7.2.2. Select each objective. You cannot Hold an objective you do not control.
 >
-> 250.7.2.3. The `[VP]` you may gain equals the total `[OC]` of the units you control on that objective, to a maximum of 4. You may gain less.
+> 250.7.2.3. The `[VP]` you may gain equals the total `[OC]` of the units you control on that objective, to a maximum of 4 per objective. You may gain less.
 >
 > 250.7.2.4. Holding does not expend any unit.
 
