@@ -51,6 +51,8 @@ const SECTIONS: TocEntry[] = [
         children: [
             { id: "convert-resources", label: "Convert Resources" },
             { id: "how-to-play-card", label: "How to Play a Card" },
+            { id: "additional-costs", label: "Additional Costs" },
+            { id: "replacement-effects", label: "Replacement Effects" },
             { id: "objectives", label: "Objectives" },
             { id: "how-to-attack", label: "How to Attack" },
         ],
@@ -392,8 +394,8 @@ export function HowToPlayPage() {
                                 by Hold, you must first qualify. On your turn, if you need the last
                                 point, each unit you control on an objective is{" "}
                                 <Term>vital</Term>. If a vital unit lives until your next turn, you
-                                may claim the last victory point by Holding with that unit, if it
-                                has an <GameIcon name="oc" /> value.
+                                may claim the last victory point by Hold on an objective that
+                                unit is on, if it has an <GameIcon name="oc" /> value.
                             </Important>
                             <p>
                                 Units have an <Term>objective control</Term> value{" "}
@@ -409,13 +411,12 @@ export function HowToPlayPage() {
                                     does not cause Conquer.
                                 </li>
                                 <li>
-                                    <Term>Hold</Term>: On your turn, choose one unit you control on
-                                    an objective and <GameIcon name="expend" /> it to gain{" "}
-                                    <GameIcon name="vp" /> equal to that unit&apos;s{" "}
-                                    <GameIcon name="oc" />. You may Hold as many times as you like.
-                                    Hold can award at most 4 <GameIcon name="vp" /> from each
-                                    objective, and at most 8 <GameIcon name="vp" /> total each turn.
-                                    The last point has an extra requirement; see{" "}
+                                    <Term>Hold</Term>: At the start of your turn, select one
+                                    objective you control. Gain <GameIcon name="vp" /> from the{" "}
+                                    <GameIcon name="oc" /> of the units you control on it, up to
+                                    4 <GameIcon name="vp" />. Those units do not expend.
+                                    The last point has an extra
+                                    requirement; see{" "}
                                     <SectionLink href="#how-to-win">How to Win</SectionLink>.
                                 </li>
                                 <li>
@@ -423,7 +424,7 @@ export function HowToPlayPage() {
                                 </li>
                                 <li>
                                     If you would draw a card from an empty deck, a target opponent
-                                    gains 2 <GameIcon name="vp" />, then shuffle your discard pile
+                                    gains 3 <GameIcon name="vp" />, then shuffle your discard pile
                                     back into your deck and draw a card.
                                 </li>
                             </ul>
@@ -460,6 +461,7 @@ export function HowToPlayPage() {
                                     <li>A pilot</li>
                                     <li>A deck of 40 to 100 cards, with no more than 3 copies of a named card</li>
                                     <li>Exactly three objective cards (not part of the 40-card deck)</li>
+                                    <li>you may replace upto 2 objective cards with augments. (not part of the 40-card deck)</li>
                                     <li>A way to track <GameIcon name="vp" /></li>
                                     <li>5 or more red damage 6-sided dice</li>
                                     <li>5 or more green time-counter 6-sided dice</li>
@@ -474,7 +476,7 @@ export function HowToPlayPage() {
                                     90 degrees). Start at 0 <GameIcon name="vp" />, and
                                     draw a hand of cards based on your pilot&apos;s starting hand size.
                                     Keep your three objective cards face down beside your deck until they
-                                    are chosen.
+                                    are chosen. put all your augments onto the battlefield readied.
                                 </p>
 
                                 <p>
@@ -537,11 +539,12 @@ export function HowToPlayPage() {
                                                 Trigger all abilities with the{" "}
                                                 <GameIcon name="start" /> tag.
                                             </li>
-                                            {/* <li>
-                                                <Term>Hold <GameIcon name="vp" />.</Term> Gain 3{" "}
-                                                <GameIcon name="vp" /> for each objective you control,
-                                                then check for a win.
-                                            </li> */}
+                                            <li>
+                                                <Term>Hold.</Term> You may select one objective you
+                                                control and gain up to 4 <GameIcon name="vp" /> from
+                                                the <GameIcon name="oc" /> of units you control on
+                                                it. Those units do not expend. Then check for a win.
+                                            </li>
                                             <li>
                                                 Remove a time counter from each card you control in play,
                                                 and resolve any effect triggered when the last time
@@ -956,6 +959,55 @@ export function HowToPlayPage() {
 
                             </Subsection>
 
+                            <Subsection id="additional-costs" title="Additional Costs">
+                                <p>
+                                    The words <Term>additional cost</Term> printed on a card are
+                                    the keyword that creates an additional cost. Stealth is an
+                                    example: it is an additional cost to target that entity, or
+                                    to attack an objective that has Stealth.
+                                </p>
+                                <p>
+                                    An additional cost is paid in addition to any other cost of
+                                    that action or of playing the card. You must pay it in order
+                                    to do that action, or in order to invoke (play) that card.
+                                    If you do not pay it, you cannot take that action and you
+                                    cannot play that card.
+                                </p>
+                                <p>
+                                    Pay an additional cost when you pay the other costs of that
+                                    action or play, unless the card says when to pay it. The
+                                    card text states what must be paid and which action or play
+                                    it applies to.
+                                </p>
+                            </Subsection>
+
+                            <Subsection
+                                id="replacement-effects"
+                                title="Replacement Effects and Costs"
+                            >
+                                <p>
+                                    The word <Term>instead</Term> on a card or ability is the
+                                    keyword that marks a replacement effect or a replacement
+                                    cost.
+                                </p>
+                                <p>
+                                    A replacement effect transmutes its source effect. The
+                                    replacement happens instead of the source effect, and the
+                                    source effect does not happen.
+                                </p>
+                                <p>
+                                    A replacement cost is an <Term>alternate cost</Term>. An
+                                    alternate cost gives an option to play a card. When you use
+                                    one, pay that alternate cost instead of the cost it
+                                    replaces.
+                                </p>
+                                <p>
+                                    You can apply only one alternate cost to play a card. You
+                                    still pay any additional costs that apply to that play. If
+                                    more than one alternate cost could apply, choose one.
+                                </p>
+                            </Subsection>
+
                             <Subsection id="objectives" title="Objectives">
                                 <p>
                                     Objectives are the shared battlefield locations you fight over.
@@ -973,13 +1025,12 @@ export function HowToPlayPage() {
                                     of an objective: choose a unit you control on it and gain{" "}
                                     <GameIcon name="vp" /> equal to that unit&apos;s{" "}
                                     <GameIcon name="oc" /> (claiming an empty objective does not
-                                    cause Conquer). <Term>Hold</Term>: on your turn,{" "}
-                                    <GameIcon name="expend" /> one unit on an objective to gain{" "}
-                                    <GameIcon name="vp" /> equal to its <GameIcon name="oc" />.
-                                    You may Hold as many times as you like. Hold can award at most
-                                    4 <GameIcon name="vp" /> from each objective, and at most 8{" "}
-                                    <GameIcon name="vp" /> total each turn. To claim the last point
-                                    by Hold, a vital unit must live until your next turn. See{" "}
+                                    cause Conquer). <Term>Hold</Term>: at the start of your
+                                    turn, select one objective you control and gain up to 4{" "}
+                                    <GameIcon name="vp" /> from the <GameIcon name="oc" /> of
+                                    units you control on it. Those units do not expend. To claim
+                                    the last point by Hold, a vital unit must live until your
+                                    next turn. See{" "}
                                     <SectionLink href="#how-to-win">How to Win</SectionLink>.
                                 </p>
                                 <p className="font-semibold text-cyan-200">Moving onto an objective</p>
@@ -1089,7 +1140,9 @@ export function HowToPlayPage() {
                                                 attacker&apos;s damage among the defending player&apos;s
                                                 units on that objective. Assign damage to readied
                                                 defenders before expended ones when you have excess to
-                                                assign. You cannot assign an attacker&apos;s damage to an
+                                                assign. A readied defender with Take Point must be
+                                                assigned the damage needed to defeat it first. You
+                                                cannot assign an attacker&apos;s damage to an
                                                 Airborne unit unless that attacker has Airborne or Long
                                                 Range.
                                             </li>
@@ -1391,8 +1444,12 @@ export function HowToPlayPage() {
                                     <li className="flex items-start gap-3">
                                         <GameIcon name="effect" className="mt-0.5 shrink-0" />
                                         <span>Triggers when the played card resolves. Non-activatable abilities without any tag automatically have this one. (Note: effects are also referenced as what an ability does.)
-                                            Additional costs and alternate cost my also be printed on the card with this tag implicitly, for aiblities like additonal costs
-                                            follow the cards rules text, some effects are active even while a card is in other zones.
+                                            Some effects are active even while a card is in other
+                                            zones. Additional costs are explained in{" "}
+                                            <SectionLink href="#additional-costs">
+                                                Additional Costs
+                                            </SectionLink>
+                                            .
                                         </span>
                                     </li>
                                     <li className="flex items-start gap-3">

@@ -22,13 +22,13 @@
 >
 > 100.4.5. A vital unit stays vital while it remains in play under your control. If it leaves play before your next turn, it is no longer vital.
 >
-> 100.4.6. If a vital unit lives until your next turn, you may claim the last `[VP]` needed to win by Holding with that unit, if it has an `[OC]` value. That Hold must still follow rule 100.4.2.
+> 100.4.6. If a vital unit lives until your next turn, you may claim the last `[VP]` needed to win by Hold on an objective that unit is on, if that unit has an `[OC]` value. That Hold must still follow rule 100.4.2.
 >
-> 100.4.7. Hold cannot award the last `[VP]` needed to win unless the unit activating Hold is a vital unit that has lived until your current turn and has an `[OC]` value. If that Hold would award the last `[VP]`, it may do so. A Hold with any other unit cannot award that point. If that Hold would meet or exceed your victory number, gain `[VP]` only until you are one below it.
+> 100.4.7. Hold cannot award the last `[VP]` needed to win unless a vital unit on the selected objective has lived until your current turn and has an `[OC]` value. `[VP]` from any other unit cannot award that point. If that Hold includes that vital unit's `[OC]`, it may award the last `[VP]`. If the Hold would meet or exceed your victory number without that vital unit's `[OC]`, gain `[VP]` only until you are one below it.
 
-100.5. Players score `[VP]` by controlling **objectives**: Conquer when you gain control of one, and Hold by activating a unit on an objective you control (see section 250). A card effect may also give or take `[VP]`. A card-effect gain may award the winning `[VP]` (see rule 100.4.2).
+100.5. Players score `[VP]` by controlling **objectives**: Conquer when you gain control of one, and Hold at the start of your turn from one objective you control (see section 250). A card effect may also give or take `[VP]`. A card-effect gain may award the winning `[VP]` (see rule 100.4.2).
 
-100.5a. **`[OC]` (Objective Control).** Each unit has a printed `[OC]` value. Conquer and Hold award `[VP]` equal to a chosen unit's `[OC]` (see rule 250.7). If a unit has no printed `[OC]`, its `[OC]` is 0.
+100.5a. **`[OC]` (Objective Control).** Each unit has a printed `[OC]` value. Conquer awards `[VP]` equal to a chosen unit's `[OC]`. Hold awards `[VP]` from the `[OC]` of units you control on one selected objective, up to 4 (see rule 250.7). If a unit has no printed `[OC]`, its `[OC]` is 0.
 
 100.6. **`[TLV]` (Threat Level).** Only cards with the Unit supertype have a `[TLV]` on the card.
 
@@ -142,21 +142,17 @@
 >
 > 250.7.1.5. If you control no units on that objective when Conquer would resolve, you gain 0 `[VP]` from that Conquer.
 
-250.7.2. **Hold.** While a unit you control is on an objective, it has `[EXPEND]: Gain [VP] equal to this unit's [OC]`. Then check win (see rule 100.4). Hold can award the winning `[VP]` only if it meets rules 100.4.2 through 100.4.7.
+250.7.2. **Hold.** At the start of your turn, you may select one objective you control. Gain `[VP]` from the `[OC]` of the units you control on that objective. You gain at most 4 `[VP]` this way. Those units do not expend. Then check win (see rule 100.4). Hold can award the winning `[VP]` only if it meets rules 100.4.2 through 100.4.7.
 
-> 250.7.2.1. Activate Hold only during your turn.
+> 250.7.2.1. Hold happens during the start of your turn (see rule 400.2.2.3).
 >
-> 250.7.2.2. Each of your turns, you may Hold as many times as you like. To Hold, choose one unit you control on an objective and activate its Hold ability.
+> 250.7.2.2. Select one objective. You cannot Hold an objective you do not control.
 >
-> 250.7.2.3. You may Hold the same objective more than once on the same turn, and you may Hold different objectives on the same turn.
+> 250.7.2.3. The `[VP]` you may gain equals the total `[OC]` of the units you control on that objective, to a maximum of 4. You may gain less.
 >
-> 250.7.2.4. You cannot Hold an objective you do not control.
->
-> 250.7.2.5. Each of your turns, Hold can award at most 4 `[VP]` from each objective.
->
-> 250.7.2.6. Each of your turns, Hold can award at most 8 `[VP]` total. If a Hold would exceed the limit in rule 250.7.2.5 or this limit, gain only enough `[VP]` to reach that limit.
+> 250.7.2.4. Holding does not expend any unit.
 
-250.7.3. **Empty deck.** If you would draw a card while your deck has no cards, you do not draw that card. Instead, a target opponent gains 2 `[VP]`. Then shuffle your discard pile back into your deck and draw a card. Then check win (see rule 100.4). This gain follows rule 100.4.2 (it cannot award the winning `[VP]`).
+250.7.3. **Empty deck.** If you would draw a card while your deck has no cards, you do not draw that card. Instead, a target opponent gains 3 `[VP]`. Then shuffle your discard pile back into your deck and draw a card. Then check win (see rule 100.4). This gain follows rule 100.4.2 (it cannot award the winning `[VP]`).
 
 ### 250.8. Objective cards
 
@@ -288,6 +284,34 @@
 >
 > 350.4.5. An invoke cost that includes a grey X (`[GENX]`) may pay that `[GENX]` with time counters. Each time counter pays 1 of the value chosen for X (see rule 700.4.1).
 
+### 350.5. Additional costs
+
+350.5. An **additional cost** is a cost created by the words "additional cost" printed on a card. Those words are the keyword that makes an additional cost. Stealth is an additional cost (see rule 800.3.18).
+
+> 350.5.1. An additional cost is paid in addition to any other cost of the action or invoke it applies to.
+>
+> 350.5.2. An additional cost must be paid in order to do the action it applies to, or in order to invoke (play) the card it applies to.
+>
+> 350.5.3. If an additional cost is not paid, that action cannot be taken and that card cannot be invoked (played).
+>
+> 350.5.4. Pay an additional cost when you pay the other costs of that action or invoke, unless the card or another rule says when to pay it. Attack additional costs are paid as in rule 602.4.
+>
+> 350.5.5. The text that says "additional cost" states what must be paid and which action or invoke it applies to. Follow that text.
+
+### 350.6. Replacement effects and costs
+
+350.6. The word "instead" on a card or ability is the keyword that marks a **replacement effect** or a **replacement cost**.
+
+> 350.6.1. A replacement effect transmutes its source effect. The replacement happens instead of the source effect, and the source effect does not happen.
+>
+> 350.6.2. A replacement cost is an **alternate cost**. An alternate cost gives an option to play a card.
+>
+> 350.6.3. When an alternate cost is used to play a card, pay that alternate cost instead of the cost it replaces.
+>
+> 350.6.4. You may apply only one alternate cost to play a card. You may also pay any additional costs that apply to that play (see rule 350.5).
+>
+> 350.6.5. If more than one alternate cost could apply to the same play, choose one of them. Do not apply the others to that play.
+
 ---
 
 ## 400. Setup and Turns
@@ -318,9 +342,9 @@
 >
 > 400.2.2.2. Trigger all abilities with the start-of-turn tag.
 >
-> 400.2.2.3. Remove one time counter from each card you control in play; resolve effects when the last counter is removed from a stockpile card.
+> 400.2.2.3. **Hold.** You may Hold as in rule 250.7.2.
 >
-> 400.2.2.4. Hold is not part of start of turn. Activate Hold during your turn as in rule 250.7.2.
+> 400.2.2.4. Remove one time counter from each card you control in play; resolve effects when the last counter is removed from a stockpile card.
 
 #### 400.2.3. Draw phase
 
@@ -353,7 +377,7 @@
 
 500.1. Each playable card has an invoke cost made of resource pips (see section 350) in the upper-left corner.
 
-500.2. To play a card, have the required resources in your resource pool, pay the cost, reveal the card, and put it in the lock. If the lock is empty, the card becomes the lock occupant. If the lock is full, only a Quick Hack played by the active player may enter the lock; it overwrites the lock occupant (see rules 500.8.3, 700.2.3, and 700.2.4). Only effects go to a queue when the lock is full (see rule 700.2.2).
+500.2. To play a card, have the required resources in your resource pool, pay the cost, pay any additional cost required to invoke it (see rule 350.5), reveal the card, and put it in the lock. If the lock is empty, the card becomes the lock occupant. If the lock is full, only a Quick Hack played by the active player may enter the lock; it overwrites the lock occupant (see rules 500.8.3, 700.2.3, and 700.2.4). Only effects go to a queue when the lock is full (see rule 700.2.2).
 
 > 500.2.1. **Where you may play from.** By default, you play cards from your hand. You may play a card from another zone only if a card ability or effect explicitly allows it: for example, from your pilot zone, discard pile, or dismantle pile. Such a play still follows rules 500.3–500.5 and 700.4 unless the ability says otherwise.
 
@@ -433,11 +457,11 @@
 
 602.5. **Response window**: Players play Quick Hacks or activate abilities, active player first, until both pass.
 
-602.6. **Preemptive Strike damage**: Attackers with Preemptive Strike deal damage equal to their damage value (including modifiers). The attacking player divides that damage among the defending player's units on that objective, as they choose (rule 602.7.4 still applies). If Preemptive Strike damage was dealt for a unit, that unit skips ordinary combat damage in rule 602.7. If a unit recieves lethal amount of damage it is `[DEFEATED]`, triggering any on `[DEFEATED]` abilities.
+602.6. **Preemptive Strike damage**: Attackers with Preemptive Strike deal damage equal to their damage value (including modifiers). The attacking player divides that damage among the defending player's units on that objective, as they choose (rules 602.7.4 and 800.3.25 still apply). If Preemptive Strike damage was dealt for a unit, that unit skips ordinary combat damage in rule 602.7. If a unit recieves lethal amount of damage it is `[DEFEATED]`, triggering any on `[DEFEATED]` abilities.
 
 602.7. **Combat damage**: Combat damage is simultaneous, using each unit's damage value from `[TLV]` (including modifiers).
 
-> 602.7.1. The **attacking player** divides each attacking unit's combat damage among the defending player's units on that objective. Each attacking unit assigns separately. You cannot assign an attacking unit's damage to an Airborne unit unless that attacking unit has Airborne or Long Range. When you have excess damage to assign, assign damage to readied defenders before expended defenders.
+> 602.7.1. The **attacking player** divides each attacking unit's combat damage among the defending player's units on that objective. Each attacking unit assigns separately. You cannot assign an attacking unit's damage to an Airborne unit unless that attacking unit has Airborne or Long Range. When you have excess damage to assign, assign damage to readied defenders before expended defenders. A readied defending unit with Take Point must be assigned damage first (see rule 800.3.25).
 >
 > 602.7.2. The **defending player** divides combat damage from their units on that objective among the attacking units, as they choose. A readied defending unit deals its damage value; an expended defending unit deals 0.
 >
@@ -628,7 +652,7 @@
 >
 > 800.3.17. **Stationary**: Cannot attack.
 >
-> 800.3.18. **Stealth X**: Additional cost to target this entity with a cyberspell or ability, or to declare an attack at an objective that has Stealth. For an attack, pay once for the entire attack force (see rule 602.3.2).
+> 800.3.18. **Stealth X**: Additional cost to target this entity with a cyberspell or ability, or to declare an attack at an objective that has Stealth (see rule 350.5). For an attack, pay once for the entire attack force (see rule 602.3.2).
 >
 > 800.3.19. **Sturdy**: Cannot be destroyed by "destroy" effects.
 >
@@ -639,6 +663,8 @@
 > 800.3.23. **PEER X**: Look at the top X cards of your deck. You may put any of them into your discard pile, then put the rest back on top of your deck in any order.
 >
 > 800.3.24. **Counter Attack**: This unit deals damage even while it is expended when defending an objective.
+>
+> 800.3.25. **Take Point**: When an opponent assigns damage from an attack, if this unit is readied, that opponent must first assign to this unit the amount of damage needed to defeat it. If that opponent assigns less damage than that, all of that damage is assigned to this unit before any other unit. If more than one readied unit has Take Point, that opponent chooses the order among those units. This applies when assigning Preemptive Strike damage and combat damage (see rules 602.6 and 602.7).
 
 ---
 
