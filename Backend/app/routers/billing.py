@@ -32,8 +32,8 @@ from app.stripe_offers import (
     format_print_download_help,
     offer_for_subscription_type_label,
     print_amount_cents,
-    resolve_pod_unit_price_id,
-    resolve_price_id,
+    resolve_pod_unit_product_id,
+    resolve_product_id,
     resolve_subscription_offer,
     subscription_offers,
     subscription_type_label as offer_type_label,
@@ -46,7 +46,9 @@ from app.subscription import (
     is_subscription_entitled,
     cancel_at_period_end_from_subscription,
     _as_dict,
+    UnknownSubscriptionProduct,
     period_end_from_subscription,
+    product_id_from_subscription,
     require_offer_stripe_config,
     require_stripe_config,
     stripe_publishable_key,
@@ -137,7 +139,7 @@ class PrintQuoteResponse(BaseModel):
     amount_display: str
     currency: str = "usd"
     entitled_free: bool
-    # Plan quotas + POD rates (Stripe when Price ids resolve).
+    # Plan quotas + POD rates (Stripe when Product ids resolve).
     pricing_help: str = ""
 
 
@@ -177,15 +179,93 @@ def _format_money(unit_amount: int, currency: str) -> str:
     return f"{major:.2f} {code}"
 
 
+def _default_price_for_product(product_id: str) -> dict[str, Any]:
+    """
+    Return the default price of a Stripe product.
+
+    Raises ValueError when the product or its default price is missing
+    or archived. Stripe errors propagate to the caller.
+    """
+    cleaned = (product_id or "").strip()
+    if not cleaned:
+        raise ValueError("stripe_product_missing")
+    product = stripe.Product.retrieve(
+        cleaned,
+        expand=["default_price"],
+    )
+    product_data = _as_dict(product)
+    if product_data.get("active") is False:
+        raise ValueError("stripe_product_inactive")
+    raw_price = product_data.get("default_price")
+    if not raw_price:
+        raise ValueError("stripe_default_price_missing")
+    if isinstance(raw_price, str):
+        raise ValueError("stripe_default_price_not_expanded")
+    price = _as_dict(raw_price)
+    if price.get("active") is False:
+        raise ValueError("stripe_default_price_inactive")
+    if not stripe_resource_id(price):
+        raise ValueError("stripe_default_price_missing")
+    return price
+
+
+def _subscription_price_id_for_product(product_id: str) -> str:
+    """Return the recurring default price id used to start a subscription."""
+    try:
+        price = _default_price_for_product(product_id)
+    except ValueError as e:
+        logger.warning(
+            "stripe default price unusable for %s: %s",
+            product_id,
+            e,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        ) from e
+    except stripe.StripeError as e:
+        logger.warning(
+            "stripe product retrieve failed for %s: %s",
+            product_id,
+            e,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="stripe_product_lookup_failed",
+        ) from e
+    if not price.get("recurring"):
+        logger.warning(
+            "stripe default price is not recurring for %s",
+            product_id,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="stripe_default_price_not_recurring",
+        )
+    price_id = stripe_resource_id(price)
+    return str(price_id)
+
+
+def _unknown_product(exc: UnknownSubscriptionProduct) -> HTTPException:
+    logger.error(
+        "stripe subscription product is not configured: %s",
+        exc.product_id,
+    )
+    return HTTPException(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        detail="unknown_subscription_product",
+    )
+
+
 def _resolve_pod_pricing() -> PerCardPricing:
     """
-    One-time print rates: Stripe POD + POD_MIN Prices when both resolve,
-    else catalog ``PerCardPricing``.
+    One-time print rates: default prices of the Stripe POD + POD_MIN
+    products when both resolve, else catalog ``PerCardPricing``.
     """
     catalog = catalog_pod_pricing()
     secret = stripe_secret_key()
-    unit_id = resolve_pod_unit_price_id()
-    min_id = resolve_price_id(deck_print_offer())
+    unit_id = resolve_pod_unit_product_id()
+    min_id = resolve_product_id(deck_print_offer())
     if not secret or not unit_id or not min_id:
         return catalog
     stripe.api_key = secret
@@ -206,35 +286,31 @@ def _resolve_pod_pricing() -> PerCardPricing:
 
 
 def _price_fields_from_stripe(
-    price_id: str,
+    product_id: str,
 ) -> tuple[str, int | None, str | None, str] | None:
     """
-    Live Stripe Price → (currency, unit_amount, interval, price_display).
+    Stripe product's default price →
+    (currency, unit_amount, interval, price_display).
 
     Returns None when retrieve fails. Caller falls back to catalog display.
     """
-    cleaned = (price_id or "").strip()
+    cleaned = (product_id or "").strip()
     if not cleaned:
         return None
     try:
-        price = stripe.Price.retrieve(cleaned)
-    except stripe.StripeError as e:
+        price_data = _default_price_for_product(cleaned)
+    except (stripe.StripeError, ValueError) as e:
         logger.warning(
-            "stripe price retrieve failed for %s: %s",
+            "stripe default price retrieve failed for %s: %s",
             cleaned,
             e,
         )
         return None
 
-    price_data = price if isinstance(price, dict) else price.to_dict()
     unit_raw = price_data.get("unit_amount")
     currency = (price_data.get("currency") or "usd").lower()
-    recurring = price_data.get("recurring") or {}
-    interval = (
-        recurring.get("interval")
-        if isinstance(recurring, dict)
-        else None
-    )
+    recurring = _as_dict(price_data.get("recurring"))
+    interval = recurring.get("interval")
     if unit_raw is None:
         return currency, None, interval, "—"
     unit_amount = int(unit_raw)
@@ -383,7 +459,7 @@ def billing_plan():
     features = list(PLAN_FEATURES)
     type_label = default_subscription_type()
     try:
-        secret_key, price_id = require_stripe_config()
+        secret_key, product_id = require_stripe_config()
     except ValueError:
         return BillingPlanResponse(
             name=PLAN_DISPLAY_NAME,
@@ -395,7 +471,7 @@ def billing_plan():
         )
 
     stripe.api_key = secret_key
-    fields = _price_fields_from_stripe(price_id)
+    fields = _price_fields_from_stripe(product_id)
     if fields is None:
         return BillingPlanResponse(
             name=PLAN_DISPLAY_NAME,
@@ -429,9 +505,10 @@ def billing_plans():
     """
     All subscription tiers for the Subscribe page picker.
 
-    Amounts come from Stripe Price objects when the secret key and each
-    offer's Price id are set. Catalog ``display_amount_cents`` is only a
-    fallback when Stripe cannot be reached for that tier.
+    Amounts come from each Stripe product's default price when the
+    secret key and each offer's Product id are set. Catalog
+    ``display_amount_cents`` is only a fallback when Stripe cannot be
+    reached for that tier.
     """
     secret = stripe_secret_key()
     if secret:
@@ -439,8 +516,8 @@ def billing_plans():
     any_price = False
     plans: list[BillingPlanResponse] = []
     for offer in subscription_offers():
-        price_id = resolve_price_id(offer)
-        price_ok = bool(secret and price_id)
+        product_id = resolve_product_id(offer)
+        price_ok = bool(secret and product_id)
         if price_ok:
             any_price = True
 
@@ -450,7 +527,7 @@ def billing_plans():
         price_display = format_offer_price_display(offer)
 
         if price_ok:
-            fields = _price_fields_from_stripe(price_id)
+            fields = _price_fields_from_stripe(product_id)
             if fields is not None:
                 currency, unit_amount, interval, price_display = fields
 
@@ -482,10 +559,10 @@ def billing_plans():
 def billing_status(user_id: int = Depends(get_current_user_id)):
     """Return the caller's subscription entitlement snapshot."""
     try:
-        secret, price = "", ""
+        secret, product = "", ""
         try:
-            secret, price = require_stripe_config()
-            configured = bool(secret and price)
+            secret, product = require_stripe_config()
+            configured = bool(secret and product)
         except ValueError:
             configured = False
 
@@ -529,7 +606,7 @@ def create_checkout_session(
     """
     req = body or CheckoutSessionRequest()
     try:
-        secret_key, price_id, offer = require_offer_stripe_config(
+        secret_key, product_id, offer = require_offer_stripe_config(
             req.offer_id
         )
     except ValueError as e:
@@ -539,7 +616,7 @@ def create_checkout_session(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=detail,
             ) from e
-        if detail == "stripe_price_missing_for_offer":
+        if detail == "stripe_product_missing_for_offer":
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=detail,
@@ -595,8 +672,8 @@ def create_checkout_session(
         existing = _find_changeable_subscription(customer_id)
         replacing_id = ""
         if existing is not None:
-            current_price = _subscription_primary_price_id(existing)
-            if current_price == price_id:
+            current_product = product_id_from_subscription(existing)
+            if current_product == product_id:
                 _persist_user_subscription(
                     user_id=user_id,
                     customer_id=customer_id,
@@ -614,6 +691,7 @@ def create_checkout_session(
                 replacing_id
             )
 
+        price_id = _subscription_price_id_for_product(product_id)
         session = stripe.checkout.Session.create(
             mode="subscription",
             customer=customer_id,
@@ -655,7 +733,7 @@ def create_portal_session(
 ):
     """Open the Stripe Customer Portal (cancel / update payment method)."""
     try:
-        secret_key, _price = require_stripe_config()
+        secret_key, _product = require_stripe_config()
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -704,8 +782,8 @@ def create_portal_session(
 def billing_config():
     """Publishable key for Payment Element (never the secret key)."""
     try:
-        secret_key, price_id = require_stripe_config()
-        configured = bool(secret_key and price_id)
+        secret_key, product_id = require_stripe_config()
+        configured = bool(secret_key and product_id)
     except ValueError:
         configured = False
     return BillingConfigResponse(
@@ -744,17 +822,6 @@ def _find_changeable_subscription(customer_id: str) -> Any | None:
         if data:
             return data[0]
     return None
-
-
-def _subscription_primary_price_id(sub: Any) -> str:
-    data = _as_dict(sub)
-    items = _as_dict(data.get("items")).get("data") or []
-    if not items:
-        return ""
-    price = _as_dict(items[0]).get("price")
-    if isinstance(price, str):
-        return price.strip()
-    return str(_as_dict(price).get("id") or "").strip()
 
 
 def _create_subscription_requiring_payment(
@@ -908,7 +975,7 @@ def create_subscription_intent(
     """
     req = body or SubscriptionIntentRequest()
     try:
-        secret_key, price_id, offer = require_offer_stripe_config(
+        secret_key, product_id, offer = require_offer_stripe_config(
             req.offer_id
         )
     except ValueError as e:
@@ -918,7 +985,7 @@ def create_subscription_intent(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=detail,
             ) from e
-        if detail == "stripe_price_missing_for_offer":
+        if detail == "stripe_product_missing_for_offer":
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=detail,
@@ -974,10 +1041,10 @@ def create_subscription_intent(
         existing = _find_changeable_subscription(customer_id)
         replacing_id: str | None = None
         if existing is not None:
-            current_price = _subscription_primary_price_id(existing)
-            if current_price == price_id:
+            current_product = product_id_from_subscription(existing)
+            if current_product == product_id:
                 sub_id = stripe_resource_id(existing) or ""
-                # Refresh local tier even when Stripe price is unchanged.
+                # Refresh local tier even when Stripe product is unchanged.
                 _persist_user_subscription(
                     user_id=user_id,
                     customer_id=customer_id,
@@ -995,6 +1062,7 @@ def create_subscription_intent(
         # New subscribe OR plan change: always charge the target price.
         # Do not persist incomplete change onto users — old plan stays
         # until payment succeeds and the replaced sub is canceled.
+        price_id = _subscription_price_id_for_product(product_id)
         sub = _create_subscription_requiring_payment(
             customer_id=customer_id,
             price_id=price_id,
@@ -1251,7 +1319,7 @@ def create_print_intent(
     if body.deck_id <= 0:
         raise HTTPException(status_code=404, detail="deck_not_found")
     try:
-        secret_key, _price = require_stripe_config()
+        secret_key, _product = require_stripe_config()
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -1371,7 +1439,7 @@ def confirm_print_payment(
     if not pi_id:
         raise HTTPException(status_code=400, detail="payment_intent_required")
     try:
-        secret_key, _price = require_stripe_config()
+        secret_key, _product = require_stripe_config()
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -1571,6 +1639,22 @@ def _subscription_fields(sub: Any) -> tuple[str, str, Any, bool]:
     )
 
 
+def _subscription_tier(sub: Any, sub_status: str) -> str:
+    """
+    Resolve a subscription's tier from its Stripe product.
+
+    An ended subscription on an unknown product has no tier. Any live
+    subscription on an unknown product raises.
+    """
+    ended = sub_status in ("canceled", "incomplete_expired")
+    try:
+        return subscription_type_from_subscription(sub)
+    except UnknownSubscriptionProduct:
+        if not ended:
+            raise
+        return ""
+
+
 def _apply_retrieved_subscription(
     cur,
     *,
@@ -1583,6 +1667,7 @@ def _apply_retrieved_subscription(
     )
     if not subscription_id:
         return
+    tier = _subscription_tier(sub, sub_status)
     # Plan-change payments land here via sync/webhook — drop the old plan.
     _cancel_replaced_subscription(sub)
     _apply_subscription_row(
@@ -1591,7 +1676,7 @@ def _apply_retrieved_subscription(
         customer_id=customer_id,
         subscription_id=subscription_id,
         subscription_status=sub_status,
-        subscription_type=subscription_type_from_subscription(sub),
+        subscription_type=tier,
         period_end=period_end,
         cancel_at_period_end=cancel_at_period_end,
     )
@@ -1599,7 +1684,7 @@ def _apply_retrieved_subscription(
 
 def _sync_customer_subscriptions(cur, *, customer_id: str, user_id: int | None = None) -> int:
     """Pull subscriptions for a Stripe customer and write the newest entitled one."""
-    # Expand depth max is 4; product would be a 5th level under data.items.data.price.
+    # The price object already carries its product id.
     subs = stripe.Subscription.list(
         customer=customer_id,
         status="all",
@@ -1634,7 +1719,7 @@ def sync_billing_from_stripe(user_id: int = Depends(get_current_user_id)):
     Use after a missed webhook (common in local dev when `stripe listen` was down).
     """
     try:
-        secret_key, _price = require_stripe_config()
+        secret_key, _product = require_stripe_config()
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -1663,6 +1748,8 @@ def sync_billing_from_stripe(user_id: int = Depends(get_current_user_id)):
         raise
     except OperationalError as e:
         raise _db_unavailable(e) from e
+    except UnknownSubscriptionProduct as e:
+        raise _unknown_product(e) from e
     except stripe.StripeError as e:
         logger.warning("stripe sync failed: %s", e)
         raise HTTPException(
@@ -1701,7 +1788,7 @@ async def stripe_webhook(request: Request):
     Never trust the browser for entitlement — only this webhook (and /status reads).
     """
     try:
-        secret_key, _price = require_stripe_config()
+        secret_key, _product = require_stripe_config()
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -1750,7 +1837,7 @@ async def stripe_webhook(request: Request):
                         if user_id is not None:
                             sub = stripe.Subscription.retrieve(
                                 subscription_id,
-                                expand=["items.data.price.product"],
+                                expand=["items.data.price"],
                             )
                             _apply_retrieved_subscription(
                                 cur, sub=sub, user_id=user_id, customer_id=customer_id
@@ -1781,11 +1868,11 @@ async def stripe_webhook(request: Request):
                     customer_id = stripe_resource_id(data_object.get("customer"))
                     subscription_id = stripe_resource_id(data_object.get("id"))
                     sub_status = data_object.get("status") or "none"
-                    tier = subscription_type_from_subscription(data_object)
                     if event_type == "customer.subscription.deleted":
                         sub_status = "canceled"
                         tier = ""
                     else:
+                        tier = _subscription_tier(data_object, sub_status)
                         _cancel_replaced_subscription(data_object)
                     _apply_subscription_row(
                         cur,
@@ -1826,7 +1913,7 @@ async def stripe_webhook(request: Request):
                     if subscription_id:
                         sub = stripe.Subscription.retrieve(
                             subscription_id,
-                            expand=["items.data.price.product"],
+                            expand=["items.data.price"],
                         )
                         _apply_retrieved_subscription(
                             cur, sub=sub, customer_id=customer_id
@@ -1870,6 +1957,8 @@ async def stripe_webhook(request: Request):
             conn.commit()
     except OperationalError as e:
         raise _db_unavailable(e) from e
+    except UnknownSubscriptionProduct as e:
+        raise _unknown_product(e) from e
     except stripe.StripeError as e:
         logger.warning("stripe webhook follow-up failed: %s", e)
         raise HTTPException(

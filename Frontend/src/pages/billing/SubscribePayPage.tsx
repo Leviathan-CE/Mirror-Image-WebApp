@@ -147,8 +147,11 @@ export function SubscribePayPage() {
       if (error.detail === "stripe_publishable_key_missing") {
         return "Add STRIPE_PUBLISHABLE_KEY for on-site pay."
       }
-      if (error.detail === "stripe_price_missing_for_offer") {
-        return "This tier’s Stripe price id is missing in .env."
+      if (error.detail === "stripe_product_missing_for_offer") {
+        return "This tier’s Stripe product id is missing in .env."
+      }
+      if (error.detail.startsWith("stripe_default_price_")) {
+        return "This tier needs an active default recurring price in Stripe."
       }
       return error.detail || "Could not start checkout."
     }

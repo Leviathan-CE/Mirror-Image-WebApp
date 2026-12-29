@@ -9,9 +9,9 @@ from typing import Any
 from app.roles import is_staff_role
 from app.stripe_offers import (
     Offer,
-    offer_for_price_id,
+    offer_for_product_id,
     primary_subscription_offer,
-    resolve_price_id,
+    resolve_product_id,
     resolve_subscription_offer,
     subscription_type_label,
 )
@@ -33,9 +33,9 @@ def stripe_webhook_secret() -> str:
     return (os.environ.get("STRIPE_WEBHOOK_SECRET") or "").strip()
 
 
-def stripe_price_id() -> str:
-    """Primary subscription Stripe Price id (from offer catalog → env)."""
-    return resolve_price_id(primary_subscription_offer())
+def stripe_product_id() -> str:
+    """Primary subscription Stripe Product id (from offer catalog → env)."""
+    return resolve_product_id(primary_subscription_offer())
 
 
 def default_subscription_type() -> str:
@@ -54,19 +54,22 @@ PLAN_FEATURES = _primary_offer().features
 
 
 def require_stripe_config() -> tuple[str, str]:
-    """Return (secret_key, primary price_id) or raise if billing is not configured."""
+    """
+    Return (secret_key, primary product_id) or raise if billing is not
+    configured. Reads env only, so it never calls Stripe.
+    """
     key = stripe_secret_key()
-    price = stripe_price_id()
-    if not key or not price:
+    product = stripe_product_id()
+    if not key or not product:
         raise ValueError("stripe_not_configured")
-    return key, price
+    return key, product
 
 
 def require_offer_stripe_config(
     offer_id: str | None = None,
 ) -> tuple[str, str, Offer]:
     """
-    Return (secret_key, price_id, offer) for a subscription offer.
+    Return (secret_key, product_id, offer) for a subscription offer.
 
     Defaults to the primary (Level 3) offer when ``offer_id`` is empty.
     """
@@ -77,10 +80,10 @@ def require_offer_stripe_config(
         offer = resolve_subscription_offer(offer_id)
     except KeyError as exc:
         raise ValueError(str(exc)) from exc
-    price = resolve_price_id(offer)
-    if not price:
-        raise ValueError("stripe_price_missing_for_offer")
-    return key, price, offer
+    product = resolve_product_id(offer)
+    if not product:
+        raise ValueError("stripe_product_missing_for_offer")
+    return key, product, offer
 
 
 def is_subscription_entitled(
@@ -180,53 +183,39 @@ def cancel_at_period_end_from_subscription(sub: Any) -> bool:
     return False
 
 
+class UnknownSubscriptionProduct(LookupError):
+    """A Stripe subscription's product is not in the configured catalog."""
+
+    def __init__(self, product_id: str):
+        super().__init__(f"unknown_subscription_product:{product_id}")
+        self.product_id = product_id
+
+
+def product_id_from_subscription(sub: Any) -> str:
+    """Return the Stripe Product id of a subscription's first item."""
+    data = _as_dict(sub)
+    items_obj = _as_dict(data.get("items"))
+    items = items_obj.get("data") or []
+    if not items:
+        return ""
+    item = _as_dict(items[0])
+    raw_price = item.get("price")
+    if raw_price is None or isinstance(raw_price, str):
+        return ""
+    price = _as_dict(raw_price)
+    product_id = stripe_resource_id(price.get("product"))
+    return product_id or ""
+
+
 def subscription_type_from_subscription(sub: Any) -> str:
     """
-    Resolve a plain-text tier label from a Stripe Subscription.
+    Resolve the catalog tier label from a Stripe Subscription's product.
 
-    Preference order:
-    1. price.metadata['type'] or ['tier']
-    2. price.nickname
-    3. product name (when expanded)
-    4. catalog ``subscription_type_label`` for the primary sub offer
+    Every price under that product maps to the same tier. Raises when
+    the product is not one of the configured subscription products.
     """
-    data = _as_dict(sub)
-    items = _as_dict(data.get("items")).get("data") or []
-    if not items and hasattr(sub, "items"):
-        items_obj = getattr(sub, "items", None)
-        items = _as_dict(items_obj).get("data") or []
-
-    for item in items:
-        item_data = _as_dict(item)
-        raw_price = item_data.get("price")
-        # List/retrieve without expand leaves price as an id string.
-        if isinstance(raw_price, str):
-            price_id = raw_price.strip()
-            matched = offer_for_price_id(price_id)
-            if matched is not None:
-                return subscription_type_label(matched)
-            continue
-
-        price = _as_dict(raw_price)
-        meta = _as_dict(price.get("metadata"))
-        for key in ("type", "tier", "subscription_type"):
-            label = str(meta.get(key) or "").strip()
-            if label:
-                return label
-        nickname = str(price.get("nickname") or "").strip()
-        if nickname:
-            return nickname
-        price_id = str(price.get("id") or "").strip()
-        matched = offer_for_price_id(price_id)
-        if matched is not None:
-            return subscription_type_label(matched)
-        product = price.get("product")
-        if isinstance(product, str) and product.strip():
-            pass
-        else:
-            product_data = _as_dict(product)
-            name = str(product_data.get("name") or "").strip()
-            if name:
-                return name
-
-    return default_subscription_type()
+    product_id = product_id_from_subscription(sub)
+    matched = offer_for_product_id(product_id)
+    if matched is None:
+        raise UnknownSubscriptionProduct(product_id)
+    return subscription_type_label(matched)
