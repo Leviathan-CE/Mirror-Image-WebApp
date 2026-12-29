@@ -16,8 +16,29 @@ from tests.test_subscription import FakeStripeObject
 @pytest.fixture
 def stripe_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_unit")
-    monkeypatch.setenv("STRIPE_PRICE_ID_LVL_3", "price_unit")
+    monkeypatch.setenv("STRIPE_PRODUCT_ID_LVL_1", "prod_lvl1")
+    monkeypatch.setenv("STRIPE_PRODUCT_ID_LVL_3", "prod_lvl3")
     monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "whsec_unit")
+
+    def _fake_product(product_id: str, expand: list[str]) -> FakeStripeObject:
+        return FakeStripeObject(
+            {
+                "id": product_id,
+                "active": True,
+                "default_price": {
+                    "id": "price_default",
+                    "active": True,
+                    "product": product_id,
+                    "recurring": {"interval": "month"},
+                },
+            }
+        )
+
+    monkeypatch.setattr(
+        billing_router.stripe.Product,
+        "retrieve",
+        _fake_product,
+    )
 
 
 @pytest.fixture
@@ -72,7 +93,7 @@ def test_webhook_subscription_updated_accepts_stripe_object(
                 "data": [
                     {
                         "current_period_end": 1_787_522_683,
-                        "price": {"metadata": {"type": "standard supporter"}},
+                        "price": {"id": "price_old", "product": "prod_lvl1"},
                     }
                 ]
             },
@@ -101,7 +122,46 @@ def test_webhook_subscription_updated_accepts_stripe_object(
     assert row["subscription_id"] == "sub_test"
     assert row["subscription_status"] == "active"
     assert row["cancel_at_period_end"] is True
-    assert row["subscription_type"] == "standard supporter"
+    assert row["subscription_type"] == "LEVEL 1 — ARCHIVIST"
+
+
+def test_webhook_rejects_unknown_active_product(
+    client: TestClient,
+    stripe_env: None,
+    capture_apply: list[dict[str, Any]],
+    fake_db: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    sub = FakeStripeObject(
+        {
+            "id": "sub_unknown",
+            "customer": "cus_test",
+            "status": "active",
+            "items": {
+                "data": [
+                    {"price": {"id": "price_x", "product": "prod_x"}}
+                ]
+            },
+        }
+    )
+    event = {
+        "type": "customer.subscription.updated",
+        "data": {"object": sub},
+    }
+    monkeypatch.setattr(
+        billing_router.stripe.Webhook,
+        "construct_event",
+        lambda *a, **k: event,
+    )
+
+    response = client.post(
+        "/billing/webhook",
+        content=b"{}",
+        headers={"stripe-signature": "t=1,v1=fake"},
+    )
+    assert response.status_code == 500
+    assert response.json()["detail"] == "unknown_subscription_product"
+    assert capture_apply == []
 
 
 def test_webhook_subscription_deleted_clears_cancel_flag(
@@ -199,10 +259,16 @@ def test_checkout_handles_eight_column_billing_row(
     class Session:
         url = "https://checkout.stripe.test/session"
 
+    checkout_kwargs: dict = {}
+
+    def _fake_checkout(**kwargs):
+        checkout_kwargs.update(kwargs)
+        return Session()
+
     monkeypatch.setattr(
         billing_router.stripe.checkout.Session,
         "create",
-        lambda **kwargs: Session(),
+        _fake_checkout,
     )
 
     try:
@@ -216,6 +282,7 @@ def test_checkout_handles_eight_column_billing_row(
 
     assert response.status_code == 200, response.text
     assert response.json()["url"] == "https://checkout.stripe.test/session"
+    assert checkout_kwargs["line_items"][0]["price"] == "price_default"
 
 
 def test_billing_config_exposes_publishable_never_secret(
@@ -242,7 +309,6 @@ def test_subscription_intent_changes_existing_plan(
     monkeypatch: pytest.MonkeyPatch,
 ):
     monkeypatch.setenv("STRIPE_PUBLISHABLE_KEY", "pk_test_unit")
-    monkeypatch.setenv("STRIPE_PRICE_ID_LVL_3", "price_new_tier")
 
     def _fake_user_id() -> int:
         return 7
@@ -290,7 +356,10 @@ def test_subscription_intent_changes_existing_plan(
                 "data": [
                     {
                         "id": "si_old",
-                        "price": {"id": "price_old_tier"},
+                        "price": {
+                            "id": "price_old_tier",
+                            "product": "prod_lvl1",
+                        },
                     }
                 ]
             },
@@ -338,6 +407,7 @@ def test_subscription_intent_changes_existing_plan(
     assert body["payment_required"] is True
     assert body["subscription_id"] == "sub_new_change"
     assert create_kwargs.get("replacing_subscription_id") == "sub_old"
+    assert create_kwargs.get("price_id") == "price_default"
 
 
 def test_subscription_intent_rejects_same_plan(
@@ -346,7 +416,6 @@ def test_subscription_intent_rejects_same_plan(
     monkeypatch: pytest.MonkeyPatch,
 ):
     monkeypatch.setenv("STRIPE_PUBLISHABLE_KEY", "pk_test_unit")
-    monkeypatch.setenv("STRIPE_PRICE_ID_LVL_3", "price_same")
 
     def _fake_user_id() -> int:
         return 8
@@ -392,7 +461,11 @@ def test_subscription_intent_rejects_same_plan(
             "id": "sub_same",
             "items": {
                 "data": [
-                    {"id": "si_1", "price": {"id": "price_same"}}
+                    {
+                        "id": "si_1",
+                        # Older price on the same product is still this plan.
+                        "price": {"id": "price_old", "product": "prod_lvl3"},
+                    }
                 ]
             },
         }
@@ -604,9 +677,8 @@ def test_webhook_element_path_activates_incomplete_subscription(
                     {
                         "current_period_end": 1_800_000_000,
                         "price": {
-                            "metadata": {
-                                "type": "LEVEL 3 ACCESS MEMBER TIER"
-                            }
+                            "id": "price_default",
+                            "product": "prod_lvl3",
                         },
                     }
                 ]

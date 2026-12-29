@@ -10,16 +10,16 @@ from app.stripe_offers import (
     PerCardPricing,
     format_print_download_help,
     get_offer,
-    offer_for_price_id,
+    offer_for_product_id,
     offer_for_subscription_type_label,
     print_amount_cents,
     primary_subscription_offer,
-    resolve_pod_unit_price_id,
-    resolve_price_id,
+    resolve_pod_unit_product_id,
+    resolve_product_id,
     subscription_offers,
     subscription_type_label,
 )
-from app.subscription import default_subscription_type, stripe_price_id
+from app.subscription import default_subscription_type, stripe_product_id
 
 
 def test_primary_subscription_offer_fields():
@@ -31,7 +31,7 @@ def test_primary_subscription_offer_fields():
     assert offer.features
     assert "deck_printout" in offer.entitlements
     assert offer.print_downloads_per_month is None
-    assert offer.price_id_env == "STRIPE_PRICE_ID_LVL_3"
+    assert offer.product_id_env == "STRIPE_PRODUCT_ID_LVL_3"
 
 
 def test_three_subscription_tiers_exist():
@@ -83,25 +83,25 @@ def test_subscription_type_comes_from_catalog_not_env(
     assert "WARMACHINE" in default_subscription_type().upper()
 
 
-def test_price_id_reads_offer_env(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("STRIPE_PRICE_ID_LVL_3", "price_sub_test")
-    assert stripe_price_id() == "price_sub_test"
+def test_product_id_reads_offer_env(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("STRIPE_PRODUCT_ID_LVL_3", "prod_sub_test")
+    assert stripe_product_id() == "prod_sub_test"
     print_offer = get_offer(DECK_PRINT_OFFER_ID)
     assert print_offer is not None
-    monkeypatch.setenv("STRIPE_PRICE_ID_POD_MIN", "price_pod_min_test")
-    monkeypatch.setenv("STRIPE_PRICE_ID_POD", "price_pod_unit_test")
-    assert resolve_price_id(print_offer) == "price_pod_min_test"
-    assert resolve_pod_unit_price_id() == "price_pod_unit_test"
+    monkeypatch.setenv("STRIPE_PRODUCT_ID_POD_MIN", "prod_pod_min_test")
+    monkeypatch.setenv("STRIPE_PRODUCT_ID_POD", "prod_pod_unit_test")
+    assert resolve_product_id(print_offer) == "prod_pod_min_test"
+    assert resolve_pod_unit_product_id() == "prod_pod_unit_test"
 
 
-def test_offer_for_price_id_matches_tier(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("STRIPE_PRICE_ID_LVL_1", "price_lvl1")
-    monkeypatch.setenv("STRIPE_PRICE_ID_LVL_2", "price_lvl2")
-    monkeypatch.setenv("STRIPE_PRICE_ID_LVL_3", "price_lvl3")
-    assert offer_for_price_id("price_lvl1").id == "level1_archivist"
-    assert offer_for_price_id("price_lvl2").id == "level2_dataminer"
-    assert offer_for_price_id("price_lvl3").id == "level3_warmachine"
-    assert offer_for_price_id("price_unknown") is None
+def test_offer_for_product_id_matches_tier(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("STRIPE_PRODUCT_ID_LVL_1", "prod_lvl1")
+    monkeypatch.setenv("STRIPE_PRODUCT_ID_LVL_2", "prod_lvl2")
+    monkeypatch.setenv("STRIPE_PRODUCT_ID_LVL_3", "prod_lvl3")
+    assert offer_for_product_id("prod_lvl1").id == "level1_archivist"
+    assert offer_for_product_id("prod_lvl2").id == "level2_dataminer"
+    assert offer_for_product_id("prod_lvl3").id == "level3_warmachine"
+    assert offer_for_product_id("prod_unknown") is None
 
 
 def test_offer_for_subscription_type_label_matches_tiers():

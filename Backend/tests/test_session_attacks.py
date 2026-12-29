@@ -411,7 +411,7 @@ def test_print_confirm_rejects_other_users_payment(
     }
     monkeypatch.setattr(
         "app.routers.billing.require_stripe_config",
-        lambda: ("sk_test_fake", "price_fake"),
+        lambda: ("sk_test_fake", "prod_fake"),
     )
     monkeypatch.setattr(
         "app.routers.billing.stripe.PaymentIntent.retrieve",

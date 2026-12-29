@@ -1,7 +1,7 @@
 """
 Stripe / store offer catalog.
 
-Edit ``OFFERS`` to add or change products. Price *ids* still live in env
+Edit ``OFFERS`` to add or change products. Product *ids* still live in env
 (test vs live differ); this file owns labels, copy, entitlements, and
 local pricing rules (e.g. per-card print minimum).
 """
@@ -38,10 +38,10 @@ class Offer:
     label: str
     tagline: str = ""
     features: tuple[str, ...] = ()
-    # Env var that holds the Stripe Price id for this offer (optional
-    # for dynamic one-time amounts that do not use a fixed Price).
-    price_id_env: str | None = None
-    # Written to users.subscription_type when Stripe has no nickname.
+    # Env var that holds the Stripe Product id for this offer. The
+    # product's default price is the amount charged.
+    product_id_env: str | None = None
+    # Written to users.subscription_type for this product's subscribers.
     subscription_type_label: str | None = None
     # Feature keys unlocked while this subscription is entitled.
     entitlements: tuple[str, ...] = ()
@@ -81,7 +81,7 @@ OFFERS: tuple[Offer, ...] = (
             _print_quota_feature(5),
             "Helping support solo development of Mirror Image.",
         ),
-        price_id_env="STRIPE_PRICE_ID_LVL_1",
+        product_id_env="STRIPE_PRODUCT_ID_LVL_1",
         subscription_type_label="LEVEL 1 — ARCHIVIST",
         entitlements=("deck_printout",),
         print_downloads_per_month=5,
@@ -100,7 +100,7 @@ OFFERS: tuple[Offer, ...] = (
             "Duplex card-back sheets for long-edge flip printing.",
             "Helping support solo development of Mirror Image.",
         ),
-        price_id_env="STRIPE_PRICE_ID_LVL_2",
+        product_id_env="STRIPE_PRODUCT_ID_LVL_2",
         subscription_type_label="LEVEL 2 — DATAMINER",
         entitlements=("deck_printout", "duplex_print"),
         print_downloads_per_month=15,
@@ -120,7 +120,7 @@ OFFERS: tuple[Offer, ...] = (
             "Helping support a solo developer and illustrator work full "
             "time on this project and bring it to life.",
         ),
-        price_id_env="STRIPE_PRICE_ID_LVL_3",
+        product_id_env="STRIPE_PRODUCT_ID_LVL_3",
         subscription_type_label="LEVEL 3 — WARMACHINE",
         entitlements=("deck_printout", "duplex_print"),
         print_downloads_per_month=None,
@@ -132,17 +132,17 @@ OFFERS: tuple[Offer, ...] = (
         label="Deck print download",
         tagline=(
             "One-time download of a print-and-play PDF. "
-            "Rates follow Stripe POD Prices when configured."
+            "Rates follow Stripe POD products when configured."
         ),
-        # Floor SKU in Stripe. Unit price env is STRIPE_PRICE_ID_POD.
-        price_id_env="STRIPE_PRICE_ID_POD_MIN",
+        # Floor product in Stripe. Unit env is STRIPE_PRODUCT_ID_POD.
+        product_id_env="STRIPE_PRODUCT_ID_POD_MIN",
         per_card=PerCardPricing(cents_per_card=25, min_cents=199),
     ),
 )
 
 PRIMARY_SUBSCRIPTION_OFFER_ID = "level3_warmachine"
 DECK_PRINT_OFFER_ID = "deck_print_download"
-POD_UNIT_PRICE_ENV = "STRIPE_PRICE_ID_POD"
+POD_UNIT_PRODUCT_ENV = "STRIPE_PRODUCT_ID_POD"
 
 
 def all_offers() -> tuple[Offer, ...]:
@@ -178,25 +178,25 @@ def deck_print_offer() -> Offer:
     return require_offer(DECK_PRINT_OFFER_ID)
 
 
-def resolve_price_id(offer: Offer) -> str:
-    """Read the Stripe Price id from the offer's env var (may be empty)."""
-    if not offer.price_id_env:
+def resolve_product_id(offer: Offer) -> str:
+    """Read the Stripe Product id from the offer's env var (may be empty)."""
+    if not offer.product_id_env:
         return ""
-    return (os.environ.get(offer.price_id_env) or "").strip()
+    return (os.environ.get(offer.product_id_env) or "").strip()
 
 
-def resolve_pod_unit_price_id() -> str:
-    """Stripe Price id for the per-card POD SKU (may be empty)."""
-    return (os.environ.get(POD_UNIT_PRICE_ENV) or "").strip()
+def resolve_pod_unit_product_id() -> str:
+    """Stripe Product id for the per-card POD SKU (may be empty)."""
+    return (os.environ.get(POD_UNIT_PRODUCT_ENV) or "").strip()
 
 
-def offer_for_price_id(price_id: str) -> Offer | None:
-    """Match a Stripe Price id to a catalog subscription offer."""
-    wanted = (price_id or "").strip()
+def offer_for_product_id(product_id: str) -> Offer | None:
+    """Match a Stripe Product id to a catalog subscription offer."""
+    wanted = (product_id or "").strip()
     if not wanted:
         return None
     for offer in subscription_offers():
-        if resolve_price_id(offer) == wanted:
+        if resolve_product_id(offer) == wanted:
             return offer
     return None
 

@@ -133,7 +133,7 @@ export function SubscriptionTierBar({
               />
               {!plan.price_configured ? (
                 <p className="mt-2 font-mono text-[10px] text-amber-200/80">
-                  Price id not configured for this tier.
+                  Product id not configured for this tier.
                 </p>
               ) : null}
             </article>
@@ -143,7 +143,7 @@ export function SubscriptionTierBar({
       {!stripeReady ? (
         <p className="font-mono text-[11px] text-amber-200/80">
           Stripe is not fully configured — add secret key and at least
-          one STRIPE_PRICE_ID_LVL_* value, then recreate the API.
+          one STRIPE_PRODUCT_ID_LVL_* value, then recreate the API.
         </p>
       ) : null}
     </div>
