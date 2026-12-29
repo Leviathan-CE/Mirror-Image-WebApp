@@ -2,7 +2,10 @@
 
 from datetime import UTC, datetime
 
+import pytest
+
 from app.subscription import (
+    UnknownSubscriptionProduct,
     _as_dict,
     cancel_at_period_end_from_subscription,
     is_subscription_entitled,
@@ -125,14 +128,19 @@ def test_active_renewing_is_not_canceling():
     )
 
 
-def test_subscription_type_from_price_metadata():
-    label = subscription_type_from_subscription(
+def test_subscription_type_comes_from_product(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("STRIPE_PRODUCT_ID_LVL_1", "prod_lvl1")
+    old_price_sub = FakeStripeObject(
         {
             "items": {
                 "data": [
                     {
                         "price": {
-                            "metadata": {"type": "standard supporter"},
+                            "id": "price_old",
+                            "product": "prod_lvl1",
+                            "metadata": {"type": "ignored"},
                             "nickname": "ignored",
                         }
                     }
@@ -140,4 +148,33 @@ def test_subscription_type_from_price_metadata():
             }
         }
     )
-    assert label == "standard supporter"
+    expanded_sub = {
+        "items": {
+            "data": [
+                {
+                    "price": {
+                        "id": "price_new",
+                        "product": {"id": "prod_lvl1", "name": "ignored"},
+                    }
+                }
+            ]
+        }
+    }
+    expected = "LEVEL 1 — ARCHIVIST"
+    assert subscription_type_from_subscription(old_price_sub) == expected
+    assert subscription_type_from_subscription(expanded_sub) == expected
+
+
+def test_subscription_type_rejects_unknown_product(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("STRIPE_PRODUCT_ID_LVL_1", "prod_lvl1")
+    sub = {
+        "items": {
+            "data": [
+                {"price": {"id": "price_x", "product": "prod_unknown"}}
+            ]
+        }
+    }
+    with pytest.raises(UnknownSubscriptionProduct):
+        subscription_type_from_subscription(sub)
