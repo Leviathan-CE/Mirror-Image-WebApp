@@ -12,7 +12,11 @@ from psycopg2.errors import UniqueViolation
 
 from app.account_delete import AccountDeleteError, purge_account
 from app.db import get_connection
-from app.email_tokens import email_http_error, issue_and_send_verify
+from app.email_tokens import (
+    email_http_error,
+    issue_and_send_verify,
+    send_password_changed_email,
+)
 from app.features import (
     effective_feature_keys,
     load_feature_catalog,
@@ -120,6 +124,20 @@ class DeleteAccountBody(BaseModel):
     user_name: str = Field(min_length=1, max_length=32)
 
 
+class ChangePasswordBody(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class ChangePasswordResponse(BaseModel):
+    ok: bool = True
+    access_token: str | None = None
+    token_type: str = "bearer"
+    expires_in: int | None = None
+
+
 class UserPreferencesPatch(BaseModel):
     deck_view: str | None = None
     deck_sort: str | None = None
@@ -143,6 +161,7 @@ class UserPublic(BaseModel):
     subscription_type: str = ""
     is_subscribed: bool = False
     email_verified: bool = False
+    has_password: bool = False
     features: list[str] = Field(default_factory=list)
     # Stored blob: {} until the user has saved prefs (client hydrates defaults).
     preferences: dict = Field(default_factory=dict)
@@ -171,10 +190,21 @@ class RegisterResponse(BaseModel):
     message: str = "verification_email_sent"
 
 
+UserPublicRow = tuple[
+    int,
+    str,
+    str,
+    str,
+    str | None,
+    str | None,
+]
+
+
 def _user_public_from_row(
-    row: tuple,
+    row: UserPublicRow,
     *,
     email_verified: bool = False,
+    has_password: bool = False,
     features: list[str] | None = None,
     preferences: dict | None = None,
 ) -> UserPublic:
@@ -183,8 +213,8 @@ def _user_public_from_row(
     id, user_name, email, role, subscription_status, subscription_type
     """
     role = row[3]
-    sub_status = row[4] if len(row) > 4 and row[4] is not None else "none"
-    sub_type = row[5] if len(row) > 5 and row[5] is not None else ""
+    sub_status = row[4] if row[4] is not None else "none"
+    sub_type = row[5] if row[5] is not None else ""
     return UserPublic(
         id=row[0],
         user_name=row[1],
@@ -196,9 +226,36 @@ def _user_public_from_row(
             role=role, subscription_status=sub_status
         ),
         email_verified=email_verified,
+        has_password=has_password,
         features=features or [],
         preferences=preferences if isinstance(preferences, dict) else {},
     )
+
+
+def _require_resolved_user_id(user_id: int | None) -> int:
+    """Google resolve/link must return a real user id."""
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="oauth_user_missing",
+        )
+    return user_id
+
+
+def _user_has_password(cur, user_id: int) -> bool:
+    """True when this account stores a password hash."""
+    cur.execute(
+        """
+        SELECT password IS NOT NULL
+          FROM users
+         WHERE id = %(id)s
+        """,
+        {"id": user_id},
+    )
+    row = cur.fetchone()
+    if row is None:
+        return False
+    return bool(row[0])
 
 
 def _fetch_user_by_login(cur, identifier: str) -> tuple | None:
@@ -277,6 +334,7 @@ def _auth_response_for_user(
     features: list[str],
     client: str = "",
     preferences: dict | None = None,
+    has_password: bool = False,
 ) -> AuthResponse:
     unity = (client or "").strip().lower() == "unity"
     from app.sessions import issue_session
@@ -287,6 +345,7 @@ def _auth_response_for_user(
     public = _user_public_from_row(
         (user_id, user_name, email, role, sub_status or "none", sub_type or ""),
         email_verified=True,
+        has_password=has_password,
         features=features,
         preferences=preferences,
     )
@@ -446,6 +505,7 @@ def login(body: LoginRequest, response: Response):
                     sub_type or "",
                 )
                 prefs = fetch_user_preferences_raw(cur, int(user_id))
+                has_password = bool(password_hash)
     except HTTPException:
         raise
     except OperationalError as e:
@@ -467,6 +527,7 @@ def login(body: LoginRequest, response: Response):
         features=features,
         client=body.client,
         preferences=prefs,
+        has_password=has_password,
     )
 
 
@@ -528,14 +589,16 @@ def login_with_google(body: GoogleLoginRequest, response: Response):
                         detail="password_account_exists",
                     )
 
+                user_id = _require_resolved_user_id(resolved.user_id)
                 features = _features_for_user(
                     cur,
-                    int(resolved.user_id),
+                    user_id,
                     resolved.role or "user",
                     resolved.subscription_status or "none",
                     resolved.subscription_type or "",
                 )
-                prefs = fetch_user_preferences_raw(cur, int(resolved.user_id))
+                prefs = fetch_user_preferences_raw(cur, user_id)
+                has_password = _user_has_password(cur, user_id)
             conn.commit()
     except HTTPException:
         raise
@@ -548,7 +611,7 @@ def login_with_google(body: GoogleLoginRequest, response: Response):
 
     return _auth_response_for_user(
         response,
-        user_id=int(resolved.user_id),
+        user_id=user_id,
         user_name=resolved.user_name or "",
         email=resolved.email or claims.email,
         role=resolved.role or "user",
@@ -557,6 +620,7 @@ def login_with_google(body: GoogleLoginRequest, response: Response):
         features=features,
         client=body.client,
         preferences=prefs,
+        has_password=has_password,
     )
 
 
@@ -608,14 +672,16 @@ def link_google_account_with_password(
                     )
                     raise HTTPException(status_code=code, detail=detail) from exc
 
+                user_id = _require_resolved_user_id(resolved.user_id)
                 features = _features_for_user(
                     cur,
-                    int(resolved.user_id),
+                    user_id,
                     resolved.role or "user",
                     resolved.subscription_status or "none",
                     resolved.subscription_type or "",
                 )
-                prefs = fetch_user_preferences_raw(cur, int(resolved.user_id))
+                prefs = fetch_user_preferences_raw(cur, user_id)
+                has_password = _user_has_password(cur, user_id)
             conn.commit()
     except HTTPException:
         raise
@@ -628,7 +694,7 @@ def link_google_account_with_password(
 
     return _auth_response_for_user(
         response,
-        user_id=int(resolved.user_id),
+        user_id=user_id,
         user_name=resolved.user_name or "",
         email=resolved.email or claims.email,
         role=resolved.role or "user",
@@ -637,6 +703,7 @@ def link_google_account_with_password(
         features=features,
         client=body.client,
         preferences=prefs,
+        has_password=has_password,
     )
 
 
@@ -659,7 +726,8 @@ def me(user_id: int = Depends(get_current_user_id)):
     """Return the current user from the Bearer token."""
     sql = """
         SELECT id, user_name, email, role, subscription_status, subscription_type,
-               email_verification_received, is_active
+               email_verification_received, is_active,
+               password IS NOT NULL
         FROM users
         WHERE id = %(user_id)s
     """
@@ -689,6 +757,7 @@ def me(user_id: int = Depends(get_current_user_id)):
                 public = _user_public_from_row(
                     row[:6],
                     email_verified=bool(row[6]),
+                    has_password=bool(row[8]),
                     features=features,
                     preferences=prefs,
                 )
@@ -726,6 +795,141 @@ def patch_my_preferences(
         ) from e
 
     return UserPreferencesOut(**saved)
+
+
+def _request_used_bearer(request: Request) -> bool:
+    header = request.headers.get("authorization") or ""
+    return header.lower().startswith("bearer ")
+
+
+def _notify_password_changed(*, email: str, user_name: str) -> None:
+    """Best-effort inbox notice. Mail failure must not undo the change."""
+    try:
+        send_password_changed_email(to=email, user_name=user_name)
+    except Exception as e:
+        logger.warning("password change notice failed: %s", e)
+
+
+@router.post(
+    "/me/password",
+    response_model=ChangePasswordResponse,
+    response_model_exclude_none=True,
+)
+def change_my_password(
+    body: ChangePasswordBody,
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Replace the current password after proving the old one."""
+    from app.rate_limit import (
+        PURPOSE_PASSWORD_CHANGE,
+        allow_attempt,
+        clear_attempts,
+        is_limited,
+    )
+    from app.sessions import delete_user_sessions, insert_session
+
+    rate_key = str(user_id)
+    if is_limited(PURPOSE_PASSWORD_CHANGE, rate_key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="rate_limited",
+        )
+
+    unity = _request_used_bearer(request)
+    notice_email = ""
+    notice_name = ""
+    raw_session = ""
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT user_name, email, password, is_active
+                      FROM users
+                     WHERE id = %(id)s
+                    """,
+                    {"id": user_id},
+                )
+                row = cur.fetchone()
+                if row is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail="user_not_found",
+                    )
+                notice_name = row[0]
+                notice_email = row[1]
+                password_hash = row[2]
+                if not row[3]:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="account_disabled",
+                    )
+                if not password_hash:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="password_not_set",
+                    )
+                if not verify_password(
+                    body.current_password, password_hash
+                ):
+                    if allow_attempt(PURPOSE_PASSWORD_CHANGE, rate_key):
+                        raise HTTPException(
+                            status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="invalid_credentials",
+                        )
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail="rate_limited",
+                    )
+                if body.new_password == body.current_password:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="password_unchanged",
+                    )
+                new_hash = hash_password(body.new_password)
+                cur.execute(
+                    """
+                    UPDATE users
+                       SET password = %(password)s,
+                           updated_at = NOW()
+                     WHERE id = %(id)s
+                       AND is_active = TRUE
+                    """,
+                    {"password": new_hash, "id": user_id},
+                )
+                if cur.rowcount != 1:
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail="user_not_found",
+                    )
+                delete_user_sessions(cur, user_id)
+                raw_session = insert_session(
+                    cur, user_id, unity=unity
+                )
+            conn.commit()
+    except HTTPException:
+        raise
+    except OperationalError as e:
+        logger.warning("db error on /me/password: %s", e)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="database_unavailable",
+        ) from e
+
+    if not unity:
+        apply_session_cookie(response, raw_session, unity=False)
+    clear_attempts(PURPOSE_PASSWORD_CHANGE, rate_key)
+    _notify_password_changed(
+        email=notice_email, user_name=notice_name
+    )
+    if unity:
+        return ChangePasswordResponse(
+            access_token=raw_session,
+            expires_in=UNITY_TOKEN_EXPIRE_MINUTES * 60,
+        )
+    return ChangePasswordResponse()
 
 
 @router.get("/me/export")

@@ -24,6 +24,7 @@ export type AuthUser = {
   subscription_type?: string
   is_subscribed?: boolean
   email_verified?: boolean
+  has_password?: boolean
   features?: string[]
   preferences?: UserPreferences
 }
@@ -185,6 +186,30 @@ export type AccountExport = {
     current_period_end: string | null
     cancel_at_period_end: boolean
   }
+}
+
+export type ChangePasswordResponse = {
+  ok: boolean
+  access_token?: string
+  token_type?: string
+  expires_in?: number
+}
+
+export async function changePasswordRequest(
+  current_password: string,
+  new_password: string
+): Promise<ChangePasswordResponse> {
+  const response = await apiFetch(`${apiBaseUrl()}/auth/me/password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ current_password, new_password }),
+  })
+  return readJsonOrThrow<ChangePasswordResponse>(
+    response,
+    "password_change_failed"
+  )
 }
 
 export async function deleteAccountRequest(

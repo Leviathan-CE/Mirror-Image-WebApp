@@ -14,6 +14,7 @@ MAX_ATTEMPTS = 5
 PURPOSE_LOGIN = "login"
 PURPOSE_RESEND = "resend"
 PURPOSE_RESET = "forgot"
+PURPOSE_PASSWORD_CHANGE = "password_change"
 
 
 def _normalize_key(key: str) -> str:

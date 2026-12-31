@@ -232,6 +232,37 @@ def send_verify_email(*, to: str, user_name: str, raw_token: str) -> None:
     )
 
 
+def send_password_changed_email(*, to: str, user_name: str) -> None:
+    """
+    Tell the inbox a logged-in password change succeeded.
+
+    This is a notice, not a reset. It must not include a token or
+    either password.
+    """
+    forgot = f"{_app_public_url()}/forgot-password"
+    subject = "Your Mirror Image password was changed"
+    text = (
+        f"Hi {user_name},\n\n"
+        "Your Mirror Image password was changed.\n\n"
+        "If you did not do this, reset your password:\n"
+        f"{forgot}\n"
+    )
+    html = _html_wrap(
+        "Password changed",
+        f"<p>Hi {user_name},</p>"
+        "<p>Your Mirror Image password was changed.</p>"
+        "<p>If you did not do this, "
+        f"<a href=\"{forgot}\">reset your password</a>.</p>",
+    )
+    send_email(
+        to=to,
+        subject=subject,
+        text_body=text,
+        html_body=html,
+        inline_images=_logo_inline(),
+    )
+
+
 def send_reset_email(*, to: str, user_name: str, raw_token: str) -> None:
     link = _link("/reset-password", raw_token)
     subject = "Reset your Mirror Image password"
