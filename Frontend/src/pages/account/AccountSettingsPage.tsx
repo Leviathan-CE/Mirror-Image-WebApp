@@ -15,6 +15,7 @@ import { PrivacyNotice } from "@/components/legal/PrivacyNotice"
 import { exportAccountRequest } from "@/lib/api/auth"
 import { fetchCardFacets } from "@/lib/api/cards"
 import { PRIVACY_CONTACT_EMAIL } from "@/lib/privacy"
+import { ChangePasswordPanel } from "@/pages/account/ChangePasswordPanel"
 import { DeleteAccountPanel } from "@/pages/account/DeleteAccountPanel"
 import {
   BROWSE_WIDTH_MAX,
@@ -495,6 +496,7 @@ export function AccountSettingsPage() {
         </section>
 
         <DataExportPanel />
+        <ChangePasswordPanel />
         <DeleteAccountPanel />
       </div>
     </section>
